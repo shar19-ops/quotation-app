@@ -150,7 +150,7 @@ const PORTRAIT_COORDS = {
 
   // 複数ページのとき: ページ番号(右上)、「－次葉に続く－」(押印枠の右)
   pageNoRight: P(198), pageNoY: textTopAt(17),
-  nextPage: { center: P(151), y: textTopAt(268.5) },
+  nextPage: { center: P((12 + 106) / 2), y: textTopAt(268.5) }, // 押印枠(106〜198mm)の左の空き。2026-12-01 押印枠を右下へ寄せたので左へ
 
   // 注記(最大5行)
   notes: { x: P(15), y: P(231) }
@@ -220,7 +220,7 @@ const LAYOUTS = {
     items: PORTRAIT_ITEMS_LAYOUT,
     rows: 15,
     notesMaxLines: 5,
-    staffStampCenter: { x: P(12 + 23 * 3 + 11.5), y: P(257 + 11.5) }, // 社内確認用の押印枠(4つ横並び・23mm角)の右端
+    staffStampCenter: { x: P(198 - 11.5), y: P(257 + 11.5) }, // 社内確認用の押印枠(4つ横並び・23mm角、右端198mm)の右端の枠
     bg: {
       blue: () => document.getElementById("bgBluePortraitSrc").src,
       red:  () => document.getElementById("bgRedPortraitSrc").src
