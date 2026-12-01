@@ -93,7 +93,7 @@ TABLE = {"left": 12, "right": 198, "top": 114, "header_h": 8, "row_h": 6.2, "row
 TABLE["bottom"] = TABLE["top"] + TABLE["header_h"] + TABLE["row_h"] * TABLE["rows"]
 
 NOTES_BOX = (12, 225, 198, 253)  # 注記欄(5行)
-CONFIRM_BOXES = {"left": 12, "top": 257, "w": 23, "h": 23, "count": 4}  # 社内確認用の押印枠(23mm角)
+CONFIRM_BOXES = {"left": 198 - 23 * 4, "top": 257, "w": 23, "h": 23, "count": 4}  # 社内確認用の押印枠(23mm角)。2026-12-01 右下に寄せた(右端198mm、ユーザー指定)
 
 # 内訳ページ(「ページ追加」で増える2ページ目以降): タイトル・工事名・業者名と明細表だけ
 CONT_SUFFIX = (133, 17, "（内　訳）")  # タイトル「御 見 積 書」の右
