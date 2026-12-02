@@ -529,6 +529,14 @@ legend {
   border: none;
 }
 
+/* 著作権表示(画面の最下部。印刷には出さない) */
+.app-copyright {
+  padding: 4px 16px 16px;
+  text-align: center;
+  font-size: 12px;
+  color: #6b7280;
+}
+
 /* ===== 印刷ソース: 通常は非表示、window.print()で出力 ===== */
 
 .print-source {
@@ -1167,6 +1175,9 @@ table.a4f-b4 .a4f-kensa .a4f-kv.a4f-date { text-align: right; }
     </fieldset>
   </section>
 </div>
+
+<!-- 著作権表示(画面のみ。印刷・プレビューの帳票には出さない) -->
+<footer class="app-copyright no-print">Copyright (C) 2026 株式会社雄電社 All Rights Reserved.</footer>
 
 <!-- 印刷ソース (通常は非表示、window.print()対象) -->
 <div class="print-source" id="printSource">
