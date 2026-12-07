@@ -85,10 +85,10 @@ const ITEMS_LAYOUT = {
   }
 };
 
-// ===== 帳票の向き(A4縦=標準 / A4横=旧様式) =====
+// ===== 帳票の向き: A4縦だけ(2026-12-07 横(旧様式)の選択をなくした。横の座標などは古いデータの読み替え用に残す) =====
 // A4縦の帳票(assets/*_bg_portrait.png)は templates/portrait/build_portrait_template.py で生成している
 // (配置は「見積書レイアウト参考.pdf」に合わせた)。縦の印字位置は同スクリプトと同じ mm の値で定義する。
-const DEFAULT_ORIENTATION = "portrait"; // 2026-11 承認によりA4縦を標準とする(A4横は旧様式として切替可能)
+const DEFAULT_ORIENTATION = "portrait"; // いつもA4縦(横で保存された古いデータも縦で開く)
 
 // mm → 150dpi基準px
 const P = (mmValue) => mmValue / PX2MM;
@@ -862,11 +862,12 @@ function setOrientation(next) {
 }
 
 // 読み込んだデータの向き・押印位置を復元する(fieldIds・items を反映した後に呼ぶ)。
-// 向きの情報が無い旧データは横の帳票で作られたもの: 押印位置を横の位置として引き継ぎ、既定の向きで開く。
+// 向きの情報が無い旧データは横の帳票で作られたもの: 押印位置を横の位置として引き継ぐ。
+// 2026-12-07 からはいつもA4縦で開く(横で保存されたデータも縦。押印位置は縦の位置、なければ縦の既定値)。
 function restoreOrientation(data) {
   stampPos = data.stampPos && typeof data.stampPos === "object" ? { ...data.stampPos } : {};
   orientation = LAYOUTS[data.orientation] ? data.orientation : "landscape";
-  setOrientation(LAYOUTS[data.orientation] ? data.orientation : DEFAULT_ORIENTATION);
+  setOrientation(DEFAULT_ORIENTATION);
   fitItemsToRows();
 }
 
@@ -1881,7 +1882,6 @@ document.addEventListener("DOMContentLoaded", () => {
     await loadQuoteFile(file);
   });
   setupFileDrop();
-  document.getElementById("orientation").addEventListener("change", onOrientationChange);
   document.getElementById("btnPrint").addEventListener("click", () => {
     if (confirmQuoteDate("プレビュー")) openPrintPreview();
   });
