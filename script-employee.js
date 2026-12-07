@@ -1158,12 +1158,12 @@ async function saveToFile() {
   data.items = items;
   data.a0004 = a0004;
   const json = JSON.stringify(data, null, 2);
-  const fileName = fileBaseName() + ".json";
+  const fileName = fileBaseName() + QUOTE_EXT;
   if (window.showSaveFilePicker) {
     try {
       const handle = await window.showSaveFilePicker({
         suggestedName: fileName,
-        types: [{ description: "見積書データ", accept: { "application/json": [".json"] } }]
+        types: [{ description: "見積書データ", accept: { [QUOTE_MIME]: [QUOTE_EXT] } }]
       });
       const writable = await handle.createWritable();
       await writable.write(json);
@@ -1173,7 +1173,7 @@ async function saveToFile() {
     }
     return;
   }
-  const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+  const url = URL.createObjectURL(new Blob([json], { type: QUOTE_MIME }));
   const a = document.createElement("a");
   a.href = url;
   a.download = fileName;
@@ -1199,18 +1199,95 @@ window.addEventListener("beforeprint", () => {
 });
 window.addEventListener("afterprint", () => { document.title = ORIGINAL_TITLE; });
 
+// ===== 見積書データのファイル(2026-12-07): 拡張子を見積書専用の .yquo にする(中身は今までどおりJSON) =====
+// .json のままだと、社員PCのほかのJSONまでアプリに関連付いてしまうため。以前の .json もこれまでどおり開ける
+const QUOTE_EXT = ".yquo";
+const QUOTE_MIME = "application/x-yudensha-quotation";
+const QUOTE_OPEN_TYPES = [{ description: "見積書データ(.yquo / 以前の .json)", accept: { [QUOTE_MIME]: [QUOTE_EXT], "application/json": [".json"] } }];
+
+function isQuoteFileName(name) {
+  return /\.(yquo|json)$/i.test(name || "");
+}
+
+function isA0004Doc(doc) {
+  return !!(doc && typeof doc.form === "string" && /^kobai-a0004/.test(doc.form) && doc.values);
+}
+
+// 見積書データを開く共通の処理(「ファイルを開く」・ドロップ・ダブルクリック起動)
+// 入力中の内容が置き換わるので、毎回確認を出す
+async function loadQuoteFile(file) {
+  if (!file) return;
+  if (!isQuoteFileName(file.name)) {
+    alert("開けるのは見積書データ(.yquo / .json)だけです。\n「" + file.name + "」は開けません。");
+    return;
+  }
+  let text, doc;
+  try {
+    text = await file.text();
+    doc = JSON.parse(text);
+  } catch (err) {
+    alert("読み込みに失敗しました(見積書データではない可能性があります): " + err.message);
+    return;
+  }
+  if (isA0004Doc(doc)) {
+    alert("「" + file.name + "」は見積依頼書(本-購買-A0004)のファイルです。\n社員用アプリでは開けません。見積依頼書は業者の見積書データに含まれています。");
+    return;
+  }
+  if (!doc || typeof doc !== "object" || !Array.isArray(doc.items)) {
+    alert("「" + file.name + "」は見積書データではありません。");
+    return;
+  }
+  if (!confirm("「" + file.name + "」を開きます。\n今入力している内容は置き換わります。よろしいですか？")) return;
+  applyLoadedData(doc);
+}
+
+// 画面のどこにでも見積書データをドロップして開けるようにする
+function setupFileDrop() {
+  const overlay = document.getElementById("dropOverlay");
+  let depth = 0;
+  const hasFiles = (e) => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes("Files");
+  const hide = () => { depth = 0; overlay.hidden = true; };
+  window.addEventListener("dragenter", (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    depth++;
+    overlay.hidden = false;
+  });
+  window.addEventListener("dragover", (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+  });
+  window.addEventListener("dragleave", (e) => {
+    if (!hasFiles(e)) return;
+    depth = Math.max(0, depth - 1);
+    if (depth === 0) overlay.hidden = true;
+  });
+  window.addEventListener("drop", (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault(); // ブラウザがファイルを開いて画面が切り替わるのを防ぐ
+    hide();
+    const files = Array.from(e.dataTransfer.files || []);
+    if (!files.length) return;
+    if (files.length > 1) {
+      alert("ドロップできるのは見積書データ1つだけです。");
+      return;
+    }
+    loadQuoteFile(files[0]);
+  });
+}
+
 async function openFromFile() {
   if (window.showOpenFilePicker) {
+    let file;
     try {
-      const [handle] = await window.showOpenFilePicker({
-        types: [{ description: "見積書データ", accept: { "application/json": [".json"] } }]
-      });
-      const file = await handle.getFile();
-      const text = await file.text();
-      applyLoadedData(JSON.parse(text));
+      const [handle] = await window.showOpenFilePicker({ types: QUOTE_OPEN_TYPES });
+      file = await handle.getFile();
     } catch (err) {
       if (err.name !== "AbortError") alert("読み込みに失敗しました: " + err.message);
+      return;
     }
+    await loadQuoteFile(file);
     return;
   }
   document.getElementById("fileInput").click();
@@ -1239,11 +1316,11 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("btnOpenFile").addEventListener("click", openFromFile);
   document.getElementById("fileInput").addEventListener("change", async (e) => {
     const file = e.target.files[0];
-    if (!file) return;
-    const text = await file.text();
-    applyLoadedData(JSON.parse(text));
     e.target.value = "";
+    if (!file) return;
+    await loadQuoteFile(file);
   });
+  setupFileDrop();
 
   document.getElementById("btnPrint").addEventListener("click", () => {
     if (!confirmQuoteDate("プレビュー")) return;
