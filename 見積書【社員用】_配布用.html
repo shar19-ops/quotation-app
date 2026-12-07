@@ -1030,7 +1030,7 @@ table.a4f-b4 .a4f-kensa .a4f-kv.a4f-date { text-align: right; }
 <body class="employee-app">
 
 <div class="toolbar no-print">
-  <h1>社員用見積書アプリ(雄電社様式) <span class="app-version">v2026.11.18</span></h1>
+  <h1>社員用見積書アプリ(雄電社様式) <span class="app-version">v2026.12.07</span></h1>
   <div class="toolbar-buttons">
     <button id="btnOpenFile">ファイルを開く</button>
     <input type="file" id="fileInput" accept="application/json" style="display:none">
@@ -2859,9 +2859,12 @@ function openA0004View() {
   document.getElementById("a0004Modal").style.display = "flex";
 }
 
+// 今日の日付(パソコンの時計の日付、yyyy-mm-dd)。
+// toISOString() は UTC なので、日本時間の朝9時前だと前日になってしまう(2026-12-07 修正)
 function todayIso() {
   const d = new Date();
-  return d.toISOString().slice(0, 10);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 // ===== 保存・印刷のファイル名: 「工番_工事名(頭6文字)_業者名_業者見積日(yyyymmdd)」(ユーザー指定) =====
