@@ -529,6 +529,37 @@ legend {
   border: none;
 }
 
+/* 見積書データをドラッグしている間の表示(画面のどこにでもドロップして開ける) */
+.drop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(31, 63, 143, 0.18);
+  pointer-events: none;
+}
+.drop-overlay[hidden] { display: none; }
+.drop-overlay-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 36px 56px;
+  border: 3px dashed #1f3f8f;
+  border-radius: 12px;
+  background: #fff;
+  color: #1f3f8f;
+  font-size: 26px;
+  font-weight: bold;
+}
+.drop-overlay-box small {
+  font-size: 14px;
+  font-weight: normal;
+  color: #475569;
+}
+
 /* 著作権表示(画面の最下部。印刷には出さない) */
 .app-copyright {
   padding: 4px 16px 16px;
@@ -1030,10 +1061,10 @@ table.a4f-b4 .a4f-kensa .a4f-kv.a4f-date { text-align: right; }
 <body class="employee-app">
 
 <div class="toolbar no-print">
-  <h1>社員用見積書アプリ(雄電社様式) <span class="app-version">v2026.12.07</span></h1>
+  <h1>社員用見積書アプリ(雄電社様式) <span class="app-version">v2026.12.07.2</span></h1>
   <div class="toolbar-buttons">
     <button id="btnOpenFile">ファイルを開く</button>
-    <input type="file" id="fileInput" accept="application/json" style="display:none">
+    <input type="file" id="fileInput" accept=".yquo,.json,application/json" style="display:none">
     <button id="btnSaveFile">保存</button>
     <button id="btnPrint">プレビュー</button>
     <button id="btnPrintDirect">印刷</button>
@@ -1050,7 +1081,7 @@ table.a4f-b4 .a4f-kensa .a4f-kv.a4f-date { text-align: right; }
     <option value="blue" selected>青</option>
     <option value="red">赤</option>
   </select>
-  <p class="hint">「ファイルを開く」で業者から受け取った見積書JSONファイルを読み込みます。「工事情報」と「業者見積日」は修正できます。それ以外の「業者(自社)情報」と「明細内容」は閲覧のみで編集はできません(印刷・出力は可能です)。「保存」は修正した内容を見積書JSONファイルとして保存します(ファイル名は「工番_工事名(頭6文字)_業者名_業者見積日」)。「プレビュー」を押すと印刷プレビューが開き、「印刷」はプレビューを開かずにそのまま印刷します(PDFで保存するときも同じファイル名になります)。業者が見積依頼書(本-購買-A0004)を取り込んでいる場合は、「見積依頼書を表示・印刷」で確認・印刷できます。</p>
+  <p class="hint">「ファイルを開く」で業者から受け取った見積書データ(.yquo、以前の .json も可)を読み込みます。画面にファイルをドラッグ＆ドロップしても開けます。「工事情報」と「業者見積日」は修正できます。それ以外の「業者(自社)情報」と「明細内容」は閲覧のみで編集はできません(印刷・出力は可能です)。「保存」は修正した内容を見積書データ(.yquo)として保存します(ファイル名は「工番_工事名(頭6文字)_業者名_業者見積日」)。「プレビュー」を押すと印刷プレビューが開き、「印刷」はプレビューを開かずにそのまま印刷します(PDFで保存するときも同じファイル名になります)。業者が見積依頼書(本-購買-A0004)を取り込んでいる場合は、「見積依頼書を表示・印刷」で確認・印刷できます。</p>
   <p class="hint hint-notice">添付ファイルは閲覧、印刷のみで、削除はできません。</p>
   <p class="hint hint-heading">上長へデータで送付する場合</p>
   <p class="hint hint-sub">「📧 メール送信」:印刷プレビューが開き、「印刷実行」でPDFとして保存すると、続けてOutlook(既定のメールソフト)の新規メール画面が開きます。保存したPDFファイルはメールへ手動で添付してください(ブラウザの仕様上、自動添付はできません)。</p>
@@ -1177,6 +1208,9 @@ table.a4f-b4 .a4f-kensa .a4f-kv.a4f-date { text-align: right; }
 </div>
 
 <!-- 著作権表示(画面のみ。印刷・プレビューの帳票には出さない) -->
+<div id="dropOverlay" class="drop-overlay no-print" hidden>
+  <div class="drop-overlay-box">ここにドロップして開く<small>見積書データ（.yquo / .json）</small></div>
+</div>
 <footer class="app-copyright no-print">Copyright (C) 2026 株式会社雄電社 All Rights Reserved.</footer>
 
 <!-- 印刷ソース (通常は非表示、window.print()対象) -->
@@ -2889,12 +2923,12 @@ async function saveToFile() {
   data.items = items;
   data.a0004 = a0004;
   const json = JSON.stringify(data, null, 2);
-  const fileName = fileBaseName() + ".json";
+  const fileName = fileBaseName() + QUOTE_EXT;
   if (window.showSaveFilePicker) {
     try {
       const handle = await window.showSaveFilePicker({
         suggestedName: fileName,
-        types: [{ description: "見積書データ", accept: { "application/json": [".json"] } }]
+        types: [{ description: "見積書データ", accept: { [QUOTE_MIME]: [QUOTE_EXT] } }]
       });
       const writable = await handle.createWritable();
       await writable.write(json);
@@ -2904,7 +2938,7 @@ async function saveToFile() {
     }
     return;
   }
-  const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+  const url = URL.createObjectURL(new Blob([json], { type: QUOTE_MIME }));
   const a = document.createElement("a");
   a.href = url;
   a.download = fileName;
@@ -2930,18 +2964,95 @@ window.addEventListener("beforeprint", () => {
 });
 window.addEventListener("afterprint", () => { document.title = ORIGINAL_TITLE; });
 
+// ===== 見積書データのファイル(2026-12-07): 拡張子を見積書専用の .yquo にする(中身は今までどおりJSON) =====
+// .json のままだと、社員PCのほかのJSONまでアプリに関連付いてしまうため。以前の .json もこれまでどおり開ける
+const QUOTE_EXT = ".yquo";
+const QUOTE_MIME = "application/x-yudensha-quotation";
+const QUOTE_OPEN_TYPES = [{ description: "見積書データ(.yquo / 以前の .json)", accept: { [QUOTE_MIME]: [QUOTE_EXT], "application/json": [".json"] } }];
+
+function isQuoteFileName(name) {
+  return /\.(yquo|json)$/i.test(name || "");
+}
+
+function isA0004Doc(doc) {
+  return !!(doc && typeof doc.form === "string" && /^kobai-a0004/.test(doc.form) && doc.values);
+}
+
+// 見積書データを開く共通の処理(「ファイルを開く」・ドロップ・ダブルクリック起動)
+// 入力中の内容が置き換わるので、毎回確認を出す
+async function loadQuoteFile(file) {
+  if (!file) return;
+  if (!isQuoteFileName(file.name)) {
+    alert("開けるのは見積書データ(.yquo / .json)だけです。\n「" + file.name + "」は開けません。");
+    return;
+  }
+  let text, doc;
+  try {
+    text = await file.text();
+    doc = JSON.parse(text);
+  } catch (err) {
+    alert("読み込みに失敗しました(見積書データではない可能性があります): " + err.message);
+    return;
+  }
+  if (isA0004Doc(doc)) {
+    alert("「" + file.name + "」は見積依頼書(本-購買-A0004)のファイルです。\n社員用アプリでは開けません。見積依頼書は業者の見積書データに含まれています。");
+    return;
+  }
+  if (!doc || typeof doc !== "object" || !Array.isArray(doc.items)) {
+    alert("「" + file.name + "」は見積書データではありません。");
+    return;
+  }
+  if (!confirm("「" + file.name + "」を開きます。\n今入力している内容は置き換わります。よろしいですか？")) return;
+  applyLoadedData(doc);
+}
+
+// 画面のどこにでも見積書データをドロップして開けるようにする
+function setupFileDrop() {
+  const overlay = document.getElementById("dropOverlay");
+  let depth = 0;
+  const hasFiles = (e) => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes("Files");
+  const hide = () => { depth = 0; overlay.hidden = true; };
+  window.addEventListener("dragenter", (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    depth++;
+    overlay.hidden = false;
+  });
+  window.addEventListener("dragover", (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+  });
+  window.addEventListener("dragleave", (e) => {
+    if (!hasFiles(e)) return;
+    depth = Math.max(0, depth - 1);
+    if (depth === 0) overlay.hidden = true;
+  });
+  window.addEventListener("drop", (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault(); // ブラウザがファイルを開いて画面が切り替わるのを防ぐ
+    hide();
+    const files = Array.from(e.dataTransfer.files || []);
+    if (!files.length) return;
+    if (files.length > 1) {
+      alert("ドロップできるのは見積書データ1つだけです。");
+      return;
+    }
+    loadQuoteFile(files[0]);
+  });
+}
+
 async function openFromFile() {
   if (window.showOpenFilePicker) {
+    let file;
     try {
-      const [handle] = await window.showOpenFilePicker({
-        types: [{ description: "見積書データ", accept: { "application/json": [".json"] } }]
-      });
-      const file = await handle.getFile();
-      const text = await file.text();
-      applyLoadedData(JSON.parse(text));
+      const [handle] = await window.showOpenFilePicker({ types: QUOTE_OPEN_TYPES });
+      file = await handle.getFile();
     } catch (err) {
       if (err.name !== "AbortError") alert("読み込みに失敗しました: " + err.message);
+      return;
     }
+    await loadQuoteFile(file);
     return;
   }
   document.getElementById("fileInput").click();
@@ -2970,11 +3081,11 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("btnOpenFile").addEventListener("click", openFromFile);
   document.getElementById("fileInput").addEventListener("change", async (e) => {
     const file = e.target.files[0];
-    if (!file) return;
-    const text = await file.text();
-    applyLoadedData(JSON.parse(text));
     e.target.value = "";
+    if (!file) return;
+    await loadQuoteFile(file);
   });
+  setupFileDrop();
 
   document.getElementById("btnPrint").addEventListener("click", () => {
     if (!confirmQuoteDate("プレビュー")) return;
