@@ -1311,9 +1311,12 @@ function loadDraft() {
   backfillPdfPages(); // 古い保存データにpdf.jsページ変換結果が無ければ補完する
 }
 
+// 今日の日付(パソコンの時計の日付、yyyy-mm-dd)。
+// toISOString() は UTC なので、日本時間の朝9時前だと前日になってしまう(2026-12-07 修正)
 function todayIso() {
   const d = new Date();
-  return d.toISOString().slice(0, 10);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 function refreshModalPreview() {
