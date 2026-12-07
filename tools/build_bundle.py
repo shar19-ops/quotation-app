@@ -31,6 +31,28 @@ def data_url(path):
     return f"data:{mime};base64," + base64.b64encode((ROOT / path).read_bytes()).decode("ascii")
 
 
+# 社員用だけ: PWA にするための manifest と service worker の登録(2026-12-07、請求書アプリと同じ)。
+# manifest.webmanifest・sw.js・icon-192.png・icon-512.png は quotation-staff-app 側に置く。
+# 業者用はパソコンのファイルとして開くので入れない。社員用も file:// で開いたときは登録しない。
+PWA_HEAD = (
+    '<link rel="manifest" href="manifest.webmanifest">\n'
+    '<meta name="theme-color" content="#1f2937">\n'
+)
+PWA_SCRIPT = """<script>
+if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+</script>
+"""
+
+
+def add_pwa(html):
+    if "</head>" not in html or "</body>" not in html:
+        raise SystemExit("</head> か </body> が見つかりません")
+    html = html.replace("</head>", PWA_HEAD + "</head>", 1)
+    return html.replace("</body>", PWA_SCRIPT + "</body>", 1)
+
+
 def build(kind):
     html = read(SOURCES[kind]).replace("\r\n", "\n")
 
@@ -48,6 +70,8 @@ def build(kind):
         js = read(m.group(1)).replace("\r\n", "\n").replace("</script", "<\\/script")
         return "<script>\n" + js.rstrip("\n") + "\n</script>"
     html = re.sub(r'<script src="([^"]+)"></script>', inline_script, html)
+    if kind == "staff":
+        html = add_pwa(html)
     return html
 
 

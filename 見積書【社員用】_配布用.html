@@ -1057,11 +1057,13 @@ table.a4f-b4 .a4f-kensa .a4f-kv.a4f-date { text-align: right; }
   body.print-a0004 .a4f-sheet:last-child { page-break-after: auto; break-after: auto; }
 }
 </style>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1f2937">
 </head>
 <body class="employee-app">
 
 <div class="toolbar no-print">
-  <h1>社員用見積書アプリ(雄電社様式) <span class="app-version">v2026.12.07.2</span></h1>
+  <h1>社員用見積書アプリ(雄電社様式) <span class="app-version">v2026.12.07.3</span></h1>
   <div class="toolbar-buttons">
     <button id="btnOpenFile">ファイルを開く</button>
     <input type="file" id="fileInput" accept=".yquo,.json,application/json" style="display:none">
@@ -3006,6 +3008,21 @@ async function loadQuoteFile(file) {
   applyLoadedData(doc);
 }
 
+// インストールした社員用アプリ(PWA)で .yquo をダブルクリックしたとき、そのファイルを開く(2026-12-07)
+// 関連付けは quotation-staff-app の manifest.webmanifest の file_handlers
+function setupLaunchQueue() {
+  if (!("launchQueue" in window)) return;
+  window.launchQueue.setConsumer(async (params) => {
+    if (!params.files || !params.files.length) return;
+    try {
+      const file = await params.files[0].getFile();
+      await loadQuoteFile(file);
+    } catch (err) {
+      alert("ファイルを開けませんでした: " + err.message);
+    }
+  });
+}
+
 // 画面のどこにでも見積書データをドロップして開けるようにする
 function setupFileDrop() {
   const overlay = document.getElementById("dropOverlay");
@@ -3086,6 +3103,7 @@ document.addEventListener("DOMContentLoaded", () => {
     await loadQuoteFile(file);
   });
   setupFileDrop();
+  setupLaunchQueue();
 
   document.getElementById("btnPrint").addEventListener("click", () => {
     if (!confirmQuoteDate("プレビュー")) return;
@@ -3136,6 +3154,11 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById(id).addEventListener("change", saveStaffStampPref);
   });
 });
+</script>
+<script>
+if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
 </script>
 </body>
 </html>

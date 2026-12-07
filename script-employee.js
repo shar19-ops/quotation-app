@@ -1241,6 +1241,21 @@ async function loadQuoteFile(file) {
   applyLoadedData(doc);
 }
 
+// インストールした社員用アプリ(PWA)で .yquo をダブルクリックしたとき、そのファイルを開く(2026-12-07)
+// 関連付けは quotation-staff-app の manifest.webmanifest の file_handlers
+function setupLaunchQueue() {
+  if (!("launchQueue" in window)) return;
+  window.launchQueue.setConsumer(async (params) => {
+    if (!params.files || !params.files.length) return;
+    try {
+      const file = await params.files[0].getFile();
+      await loadQuoteFile(file);
+    } catch (err) {
+      alert("ファイルを開けませんでした: " + err.message);
+    }
+  });
+}
+
 // 画面のどこにでも見積書データをドロップして開けるようにする
 function setupFileDrop() {
   const overlay = document.getElementById("dropOverlay");
@@ -1321,6 +1336,7 @@ document.addEventListener("DOMContentLoaded", () => {
     await loadQuoteFile(file);
   });
   setupFileDrop();
+  setupLaunchQueue();
 
   document.getElementById("btnPrint").addEventListener("click", () => {
     if (!confirmQuoteDate("プレビュー")) return;
