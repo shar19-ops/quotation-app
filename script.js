@@ -304,7 +304,7 @@ function renderItemsInput() {
       <td class="col-name"><input type="text" value="${escapeAttr(item.name)}" data-idx="${idx}" data-field="name"></td>
       <td class="col-qty"><input type="number" step="any" value="${item.qty}" data-idx="${idx}" data-field="qty"></td>
       <td class="col-unit"><input type="text" value="${escapeAttr(item.unit)}" data-idx="${idx}" data-field="unit"></td>
-      <td class="col-price"><input type="number" step="${layout().items.plainNumbers ? 1 : 0.01}" max="999999999" value="${item.price}" data-idx="${idx}" data-field="price"></td>
+      <td class="col-price"><input type="text" inputmode="decimal" autocomplete="off" class="amount-input" data-decimal="${layout().items.plainNumbers ? 0 : 1}" value="${amountFormat(amountRaw(item.price, !layout().items.plainNumbers))}" data-idx="${idx}" data-field="price"></td>
       <td class="col-amount"><span class="item-amount" data-idx="${idx}">${amount ? yen(amount) : ""}</span></td>
       <td class="col-remarks"><input type="text" value="${escapeAttr(item.remarks)}" data-idx="${idx}" data-field="remarks"></td>
     `;
@@ -326,6 +326,7 @@ function renderItemsInput() {
   const removeBtn = document.getElementById("btnRemovePage");
   if (removeBtn) removeBtn.disabled = extraPages === 0;
 
+  setupAmountInputs(body); // 単価の欄(桁区切り)。onItemFieldChange より先に整える
   body.querySelectorAll("input").forEach(input => {
     input.addEventListener("input", onItemFieldChange);
   });
@@ -352,12 +353,12 @@ function escapeAttr(s) {
 function onItemFieldChange(e) {
   const idx = Number(e.target.dataset.idx);
   const field = e.target.dataset.field;
-  let value = e.target.value;
+  let value = field === "price" ? amountRaw(e.target.value, e.target.dataset.decimal === "1") : e.target.value;
   if (field === "qty" || field === "price") {
     value = value === "" ? "" : parseFloat(value) || 0;
     if (field === "price" && value > 999999999) {
       value = 999999999;
-      e.target.value = value;
+      e.target.value = amountFormat(String(value));
     }
   }
   items[idx][field] = value;
@@ -373,8 +374,49 @@ function addItem() {
   saveDraft();
 }
 
+// ---- 金額の入力欄の桁区切り(2026-12-09 ユーザー指定) ----
+// 入力欄は type="text"(class="amount-input")にして、打っている間もカンマを付ける。
+// 値を読むとき(getField・明細の読み取り)はカンマを外すので、保存するデータは今までどおりカンマなしの数字。
+// 全角の数字も半角にする。小数を使う欄は data-decimal="1"(小数点は1つだけ残す)
+function amountRaw(text, allowDecimal) {
+  let t = String(text ?? "").replace(/[０-９．]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/[^0-9.]/g, "");
+  const dot = t.indexOf(".");
+  if (!allowDecimal) t = t.replace(/\./g, "");
+  else if (dot >= 0) t = t.slice(0, dot + 1) + t.slice(dot + 1).replace(/\./g, "");
+  return t;
+}
+function amountFormat(raw) {
+  raw = String(raw ?? "");
+  if (raw === "") return "";
+  const [intPart, decPart] = raw.split(".");
+  const grouped = (intPart || "").replace(/^0+(?=[0-9])/, "").replace(/\B(?=([0-9]{3})+(?![0-9]))/g, ",");
+  return decPart !== undefined ? (grouped || "0") + "." + decPart : grouped;
+}
+function isAmountInput(el) {
+  return !!(el && el.classList && el.classList.contains("amount-input"));
+}
+// 打つたびにカンマを付け直す。カーソルは、数字の数で同じ位置に戻す
+function attachAmountInput(el) {
+  if (!el || el.dataset.amountReady) return;
+  el.dataset.amountReady = "1";
+  const allowDecimal = el.dataset.decimal === "1";
+  el.addEventListener("input", () => {
+    const pos = el.selectionStart ?? el.value.length;
+    const before = amountRaw(el.value.slice(0, pos), allowDecimal).length;
+    el.value = amountFormat(amountRaw(el.value, allowDecimal));
+    let n = 0, p = 0;
+    while (p < el.value.length && n < before) { if (el.value[p] !== ",") n++; p++; }
+    try { el.setSelectionRange(p, p); } catch (e) { /* 選択できない欄は何もしない */ }
+  }, true); // ほかの input の処理(再計算・プレビュー)より先に整える
+}
+function setupAmountInputs(root) {
+  (root || document).querySelectorAll(".amount-input").forEach(attachAmountInput);
+}
+document.addEventListener("DOMContentLoaded", () => setupAmountInputs()); // 画面に最初からある金額の欄
+
 function getField(id) {
-  return document.getElementById(id).value;
+  const el = document.getElementById(id);
+  return isAmountInput(el) ? amountRaw(el.value, el.dataset.decimal === "1") : el.value;
 }
 
 // 事業所CD（2026-11-12 基幹系変更に伴い 010〜090 → 100〜700 に変更）。
@@ -383,7 +425,8 @@ const BRANCH_TYPE_RENAMED = { "本店|010": "本店|100", "横浜支店|030": "�
 
 function setField(id, value) {
   if (id === "branchType") value = BRANCH_TYPE_RENAMED[value] || value;
-  document.getElementById(id).value = value ?? "";
+  const el = document.getElementById(id);
+  el.value = isAmountInput(el) ? amountFormat(amountRaw(value, el.dataset.decimal === "1")) : (value ?? "");
 }
 
 function splitDate(iso) {
@@ -1123,6 +1166,9 @@ async function saveToFile() {
   saveDraft();
   const data = collectFormData();
   data.items = items;
+  const pin = await ensureVendorPin();
+  if (!pin) return;
+  data.lock = await makeLock(pin);
   const json = JSON.stringify(data, null, 2);
 
   if (window.showSaveFilePicker) {
@@ -1154,91 +1200,8 @@ async function saveToFile() {
   URL.revokeObjectURL(url);
 }
 
-// ===== 社内回送用HTML保存 =====
-// 業者が保存するJSONは受け取った側もこのアプリが無いと開けず不便なため、
-// 現在の入力内容を埋め込んだ「このアプリ自体のコピー」を1つのHTMLファイルとして書き出す。
-// 配布用(単一HTML化)バージョンで開いている場合のみ動作する(開発版はstyle.css/script.js等が
-// 別ファイル参照のままのため、自己完結なコピーにならない)。
-
-function isBundledSingleFile() {
-  return !document.querySelector('link[rel="stylesheet"][href="style.css"]');
-}
-
-function suggestedInternalHtmlFileName() {
-  return suggestedFileName().replace(/\.json$/, "") + "_社内確認用.html";
-}
-
-// 単一HTML化ビルドと同じ理由(埋め込みJSON内に "</script" が含まれるとタグが途中で
-// 閉じてしまいページが壊れる)で、埋め込む前に必ずエスケープする。
-function escapeScriptCloseText(text) {
-  return text.replace(/<\/script/gi, "<\\/script");
-}
-
-function buildInternalForwardHtml() {
-  closePrintPreview();
-  closeCsvImportModal();
-  closeA0004Modals();
-  const data = collectFormData();
-  data.items = items;
-  const json = escapeScriptCloseText(JSON.stringify(data));
-
-  const clone = document.documentElement.cloneNode(true);
-  // 動的に書き換わる要素は空にしておく(bootstrapのapplyLoadedData()実行時に再構築される)
-  clone.querySelectorAll("#overlayLayer, #overlayLayerAlt, #previewLayerA, #previewLayerB, #itemsInputBody, #attachmentList, #csvImportBody, #a0004View, #a0004VendorList, #a0004Print")
-    .forEach(el => { el.innerHTML = ""; });
-  const previewModalEl = clone.querySelector("#previewModal");
-  if (previewModalEl) previewModalEl.style.display = "none";
-  const csvModalEl = clone.querySelector("#csvImportModal");
-  if (csvModalEl) csvModalEl.style.display = "none";
-  clone.querySelectorAll('input[type="file"]').forEach(el => el.removeAttribute("value"));
-
-  const bootstrap = document.createElement("script");
-  bootstrap.textContent =
-    'document.addEventListener("DOMContentLoaded", function () {\n' +
-    '  if (typeof applyLoadedData === "function") {\n' +
-    '    applyLoadedData(' + json + ');\n' +
-    '  }\n' +
-    '});';
-  clone.querySelector("body").appendChild(bootstrap);
-
-  return "<!DOCTYPE html>\n" + clone.outerHTML;
-}
-
-async function saveToInternalHtml() {
-  if (!isBundledSingleFile()) {
-    alert("この機能は配布用(単一HTML)ファイルでのみ利用できます。開発版では使用できません。");
-    return;
-  }
-  if (!confirmQuoteDate("保存")) return;
-  saveDraft();
-  const htmlText = buildInternalForwardHtml();
-  const fileName = suggestedInternalHtmlFileName();
-
-  if (window.showSaveFilePicker) {
-    try {
-      const handle = await window.showSaveFilePicker({
-        suggestedName: fileName,
-        types: [{ description: "見積書(社内回送用HTML)", accept: { "text/html": [".html"] } }]
-      });
-      const writable = await handle.createWritable();
-      await writable.write(htmlText);
-      await writable.close();
-    } catch (err) {
-      if (err.name !== "AbortError") alert("保存に失敗しました: " + err.message);
-    }
-    return;
-  }
-
-  const blob = new Blob([htmlText], { type: "text/html" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
-}
+// 「社内回送用に保存(HTML)」は v1.0(2026-12-09)で廃止。業者用アプリのコピーにデータと電子印が入り、
+// パスワードなしで開き直せてしまうため(社内では社員用アプリで .yquo を開く)
 
 function applyLoadedData(data) {
   fieldIds.forEach(id => {
@@ -1266,6 +1229,120 @@ function applyLoadedData(data) {
 const QUOTE_EXT = ".yquo";
 const QUOTE_MIME = "application/x-yudensha-quotation";
 const QUOTE_OPEN_TYPES = [{ description: "見積書データ(.yquo / 以前の .json)", accept: { [QUOTE_MIME]: [QUOTE_EXT], "application/json": [".json"] } }];
+
+// ---- ファイルのパスワード(業者用 v1.0、2026-12-09 ユーザー指定) ----
+// 社員が業者用アプリで業者のファイルを開いて作り直す(電子印の使い回し)のを止めるため。
+// ・業者は最初に保存するときにパスワード(英数字6文字以上。2026-12-09 に数字4桁から変更)を1回だけ決める。このブラウザに記憶し、次からは聞かない
+// ・保存するファイルには照合用の値(lock: salt と SHA-256)だけを入れ、パスワードそのものは入れない
+// ・業者用アプリでファイルを開くとき、記憶しているパスワードで合えばそのまま開く。合わなければ入力を求める
+// ・社員用アプリ(script-employee.js)はパスワードなしで開く(lock は保存し直したファイルにもそのまま残す)
+// ・雄電社はパスワードに一切関与しない(業者が決める)。完全な防止ではなく、安易な使い回しを止めるためのもの
+// 請求書アプリ(業者用)と同じ記憶場所を使う(同じパソコンなら見積書・請求書で同じパスワード)
+const VENDOR_PIN_KEY = "yudensha.vendorPin";
+
+function readVendorPin() {
+  try { return localStorage.getItem(VENDOR_PIN_KEY) || ""; } catch (e) { return ""; }
+}
+function rememberVendorPin(pin) {
+  try { localStorage.setItem(VENDOR_PIN_KEY, pin); } catch (e) { /* 記憶できなくても保存・開くはできる */ }
+}
+
+async function pinHash(salt, pin) {
+  const bytes = new TextEncoder().encode(salt + ":" + pin);
+  const buf = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function makeLock(pin) {
+  const salt = Array.from(crypto.getRandomValues(new Uint8Array(16))).map(b => b.toString(16).padStart(2, "0")).join("");
+  return { v: 1, salt, hash: await pinHash(salt, pin) };
+}
+
+// パスワードの決まり(2026-12-09 ユーザー指定): 6文字以上の英数字で、英字と数字を両方含む。大文字・小文字は区別する。
+// 推測されやすいもの(「abc123」「aaa111」のような並び・繰り返しだけ、よく使われる語)は断る。問題なければ ""
+const PIN_RULE_TEXT = "英数字6文字以上(英字と数字を両方入れる。大文字・小文字は区別します)";
+function pinProblem(pin) {
+  if (pin.length < 6) return "6文字以上にしてください。";
+  if (!/^[A-Za-z0-9]+$/.test(pin)) return "英字(a〜z、A〜Z)と数字(0〜9)だけで入力してください。";
+  if (!/[A-Za-z]/.test(pin) || !/[0-9]/.test(pin)) return "英字と数字を両方入れてください。";
+  const low = pin.toLowerCase();
+  const plain = (s) => s.length < 2 || [...s].every((c, i) => i === 0 || c === s[i - 1]) ||
+    [...s].every((c, i) => i === 0 || c.charCodeAt(0) === s.charCodeAt(i - 1) + 1) ||
+    [...s].every((c, i) => i === 0 || c.charCodeAt(0) === s.charCodeAt(i - 1) - 1);
+  const blocks = low.match(/[a-z]+|[0-9]+/g) || [];
+  const common = ["password", "passwd", "pass", "qwerty", "qwert", "qwe", "asdf", "zxcv", "yudensha", "yuden", "admin", "user", "test"];
+  if ((blocks.length <= 2 && blocks.every(plain)) || common.some(w => low.includes(w))) {
+    return "推測されやすいパスワードです。別のものにしてください。";
+  }
+  return "";
+}
+
+// パスワードを入れる画面。mode "set" は2回入力して決める、"ask" は1回入力。取り消しは null
+function askPin(mode, message) {
+  return new Promise(resolve => {
+    const dlg = document.createElement("dialog");
+    dlg.className = "pin-dialog";
+    const field = (id, label) =>
+      `<label>${label}<input id="${id}" type="password" autocomplete="new-password" spellcheck="false" maxlength="32"></label>`;
+    dlg.innerHTML =
+      `<h3>${mode === "set" ? "ファイルのパスワードを決めてください" : "パスワードを入力してください"}</h3>` +
+      `<div class="pin-msg">${message}</div>` +
+      field("pinA", mode === "set" ? "パスワード(" + PIN_RULE_TEXT + ")" : "パスワード") + (mode === "set" ? field("pinB", "もう一度") : "") +
+      `<p class="pin-err" aria-live="polite"></p>` +
+      `<div class="pin-actions"><button type="button" class="pin-cancel">やめる</button><button type="button" class="pin-ok">OK</button></div>`;
+    const err = dlg.querySelector(".pin-err");
+    let done = false;
+    const finish = (value) => { if (done) return; done = true; dlg.close(); dlg.remove(); resolve(value); };
+    const submit = () => {
+      const a = dlg.querySelector("#pinA").value.trim();
+      if (!a) { err.textContent = "パスワードを入力してください。"; return; }
+      const problem = mode === "set" ? pinProblem(a) : "";
+      if (problem) { err.textContent = problem; return; }
+      if (mode === "set" && a !== dlg.querySelector("#pinB").value.trim()) { err.textContent = "2回の入力が合っていません。"; return; }
+      finish(a);
+    };
+    dlg.querySelector(".pin-ok").addEventListener("click", submit);
+    dlg.querySelector(".pin-cancel").addEventListener("click", () => finish(null));
+    dlg.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); submit(); } });
+    dlg.addEventListener("cancel", e => { e.preventDefault(); finish(null); });
+    document.body.appendChild(dlg);
+    dlg.showModal();
+    dlg.querySelector("#pinA").focus();
+  });
+}
+
+// 保存の前に呼ぶ。記憶しているパスワードを返す。まだなければ決めてもらう(やめたら null)
+async function ensureVendorPin() {
+  const saved = readVendorPin();
+  if (saved) return saved;
+  const pin = await askPin("set",
+    "保存するファイルを守るためのパスワードです。<strong>最初の1回だけ</strong>決めてください。" +
+    "このパソコンに記憶されるので、次からは入力不要です。<br>" +
+    "保存したファイルを<strong>別のパソコン</strong>で開くときに必要になります。忘れないよう控えてください。<br>" +
+    "<small>パスワードは貴社で管理してください(雄電社には伝えないでください。雄電社では分かりません)。</small>");
+  if (pin) rememberVendorPin(pin);
+  return pin;
+}
+
+// 業者用アプリでファイルを開く前に呼ぶ。開いてよければ true
+async function unlockFile(lock, fileName) {
+  if (!lock || !lock.salt || !lock.hash) return true; // パスワードのないファイル
+  const saved = readVendorPin();
+  if (saved && await pinHash(lock.salt, saved) === lock.hash) return true;
+  let message = "「" + fileName + "」はパスワードで守られています。<br>ファイルを作った会社のパスワードを入力してください。";
+  for (let i = 0; i < 5; i++) {
+    const pin = await askPin("ask", message);
+    if (pin === null) return false;
+    if (await pinHash(lock.salt, pin) === lock.hash) {
+      if (!saved) rememberVendorPin(pin); // 新しいパソコンで初めて開いたときは記憶する
+      return true;
+    }
+    message = "<strong class=\"pin-bad\">パスワードが違います。</strong><br>ファイルを作った会社のパスワードを入力してください。";
+  }
+  alert("パスワードが違うため、開けませんでした。");
+  return false;
+}
+
 
 // .yfmt は Y-Format のファイル(見積依頼書。2026-12-08 から Y-Format は .yfmt で保存する)
 function isQuoteFileName(name) {
@@ -1301,6 +1378,7 @@ async function loadQuoteFile(file) {
     return;
   }
   if (!confirm("「" + file.name + "」を開きます。\n今入力している内容は置き換わります。よろしいですか？")) return;
+  if (!(await unlockFile(doc.lock, file.name))) return;
   applyLoadedData(doc);
 }
 
@@ -1874,7 +1952,6 @@ document.addEventListener("DOMContentLoaded", () => {
     alert("保存しました。");
   });
   document.getElementById("btnSaveFile").addEventListener("click", saveToFile);
-  document.getElementById("btnSaveInternalHtml").addEventListener("click", saveToInternalHtml);
   document.getElementById("btnOpenFile").addEventListener("click", openFromFile);
   document.getElementById("fileInput").addEventListener("change", async (e) => {
     const file = e.target.files[0];

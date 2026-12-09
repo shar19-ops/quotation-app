@@ -10,12 +10,11 @@
 <body>
 
 <div class="toolbar no-print">
-  <h1>雄電社指定見積書 <span class="app-version">v4</span></h1>
+  <h1>雄電社指定見積書 <span class="app-version">v1.0</span></h1>
   <div class="toolbar-buttons">
     <button id="btnNew">新規作成</button>
     <button id="btnSave">保存</button>
     <button id="btnSaveFile">ファイルに保存</button>
-    <button id="btnSaveInternalHtml">社内回送用に保存(HTML)</button>
     <button id="btnOpenFile">ファイルを開く</button>
     <input type="file" id="fileInput" accept=".yquo,.json,application/json" style="display:none">
     <button id="btnPrint">プレビュー</button>
@@ -25,8 +24,7 @@
     <option value="blue" selected>青</option>
     <option value="red">赤</option>
   </select>
-  <p class="hint">「保存」はブラウザ内に自動保存します。「ファイルに保存」は任意のフォルダにファイルとして保存し、「ファイルを開く」でそのファイルを読み込めます(画面にファイルをドラッグ＆ドロップしても開けます)。「プレビュー」を押すと印刷プレビューが開きます。</p>
-  <p class="hint">「社内回送用に保存(HTML)」は、今の入力内容を含んだこのアプリ自体のコピーを1つのHTMLファイルとして保存します。受け取った人はこのアプリを持っていなくてもブラウザで開くだけで内容を確認・印刷でき、社内の確認・回覧用に適しています(配布用の単一HTMLファイルで開いている場合のみ使用できます)。</p>
+  <p class="hint">「保存」はブラウザ内に自動保存します。「ファイルに保存」は任意のフォルダにファイルとして保存し(初めて保存するときに、ファイルを守るパスワード〈英数字6文字以上〉を1回だけ決めます。このパソコンに記憶されます)、「ファイルを開く」でそのファイルを読み込めます(画面にファイルをドラッグ＆ドロップしても開けます)。「プレビュー」を押すと印刷プレビューが開きます。</p>
   <p class="hint hint-notice">電子印が押印されている場合、ファイルに保存した見積書データ(「.yquo」ファイル)を担当者宛にメールにて送ってください。電子印がない場合は印刷して押印後、郵送ください。</p>
 </div>
 
@@ -144,9 +142,10 @@
     <fieldset>
       <legend>明細内容</legend>
       <table id="itemsInputTable" class="items-input-table">
+        <colgroup><col class="col-name"><col class="col-qty"><col class="col-unit"><col class="col-price"><col class="col-amount"><col class="col-remarks"></colgroup>
         <thead>
           <tr>
-            <th>品名・仕様</th><th>数量</th><th>単位</th><th>単価</th><th>金額</th><th>備考</th>
+            <th class="col-name">品名・仕様</th><th class="col-qty num">数量</th><th class="col-unit">単位</th><th class="col-price num">単価</th><th class="col-amount num">金額</th><th class="col-remarks">備考</th>
           </tr>
         </thead>
         <tbody id="itemsInputBody"></tbody>
@@ -161,7 +160,8 @@
 
     <fieldset>
       <legend>法定福利費・注記</legend>
-      <label>法定福利費(内訳・税抜見積総額に含む) <input type="number" id="welfareCost" min="0" placeholder="円"></label>
+      <label>法定福利費(内訳・税抜見積総額に含む) <input type="text" inputmode="numeric" autocomplete="off" class="amount-input" id="welfareCost" placeholder="円"></label>
+      <p class="form-hint">算出例：労務費 × 15/115</p>
       <label>注記 <textarea id="notes" rows="4" placeholder="特記事項など"></textarea></label>
     </fieldset>
 

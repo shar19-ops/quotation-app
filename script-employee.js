@@ -334,7 +334,7 @@ function renderItemsInput() {
       <td class="col-name"><input type="text" value="${escapeAttr(item.name)}" disabled></td>
       <td class="col-qty"><input type="number" step="any" value="${item.qty}" disabled></td>
       <td class="col-unit"><input type="text" value="${escapeAttr(item.unit)}" disabled></td>
-      <td class="col-price"><input type="number" step="0.01" value="${item.price}" disabled></td>
+      <td class="col-price"><input type="text" class="amount-input" value="${amountFormat(amountRaw(item.price, true))}" disabled></td>
       <td class="col-amount"><span class="item-amount" data-idx="${idx}">${amount ? yen(amount) : ""}</span></td>
       <td class="col-remarks"><input type="text" value="${escapeAttr(item.remarks)}" disabled></td>
     `;
@@ -368,8 +368,49 @@ function escapeAttr(s) {
   return String(s ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;");
 }
 
+// ---- 金額の入力欄の桁区切り(2026-12-09 ユーザー指定) ----
+// 入力欄は type="text"(class="amount-input")にして、打っている間もカンマを付ける。
+// 値を読むとき(getField・明細の読み取り)はカンマを外すので、保存するデータは今までどおりカンマなしの数字。
+// 全角の数字も半角にする。小数を使う欄は data-decimal="1"(小数点は1つだけ残す)
+function amountRaw(text, allowDecimal) {
+  let t = String(text ?? "").replace(/[０-９．]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/[^0-9.]/g, "");
+  const dot = t.indexOf(".");
+  if (!allowDecimal) t = t.replace(/\./g, "");
+  else if (dot >= 0) t = t.slice(0, dot + 1) + t.slice(dot + 1).replace(/\./g, "");
+  return t;
+}
+function amountFormat(raw) {
+  raw = String(raw ?? "");
+  if (raw === "") return "";
+  const [intPart, decPart] = raw.split(".");
+  const grouped = (intPart || "").replace(/^0+(?=[0-9])/, "").replace(/\B(?=([0-9]{3})+(?![0-9]))/g, ",");
+  return decPart !== undefined ? (grouped || "0") + "." + decPart : grouped;
+}
+function isAmountInput(el) {
+  return !!(el && el.classList && el.classList.contains("amount-input"));
+}
+// 打つたびにカンマを付け直す。カーソルは、数字の数で同じ位置に戻す
+function attachAmountInput(el) {
+  if (!el || el.dataset.amountReady) return;
+  el.dataset.amountReady = "1";
+  const allowDecimal = el.dataset.decimal === "1";
+  el.addEventListener("input", () => {
+    const pos = el.selectionStart ?? el.value.length;
+    const before = amountRaw(el.value.slice(0, pos), allowDecimal).length;
+    el.value = amountFormat(amountRaw(el.value, allowDecimal));
+    let n = 0, p = 0;
+    while (p < el.value.length && n < before) { if (el.value[p] !== ",") n++; p++; }
+    try { el.setSelectionRange(p, p); } catch (e) { /* 選択できない欄は何もしない */ }
+  }, true); // ほかの input の処理(再計算・プレビュー)より先に整える
+}
+function setupAmountInputs(root) {
+  (root || document).querySelectorAll(".amount-input").forEach(attachAmountInput);
+}
+document.addEventListener("DOMContentLoaded", () => setupAmountInputs()); // 画面に最初からある金額の欄
+
 function getField(id) {
-  return document.getElementById(id).value;
+  const el = document.getElementById(id);
+  return isAmountInput(el) ? amountRaw(el.value, el.dataset.decimal === "1") : el.value;
 }
 
 // 事業所CD（2026-11-12 基幹系変更に伴い 010〜090 → 100〜700 に変更）。
@@ -378,7 +419,8 @@ const BRANCH_TYPE_RENAMED = { "本店|010": "本店|100", "横浜支店|030": "�
 
 function setField(id, value) {
   if (id === "branchType") value = BRANCH_TYPE_RENAMED[value] || value;
-  document.getElementById(id).value = value ?? "";
+  const el = document.getElementById(id);
+  el.value = isAmountInput(el) ? amountFormat(amountRaw(value, el.dataset.decimal === "1")) : (value ?? "");
 }
 
 function splitDate(iso) {
@@ -926,6 +968,9 @@ function onOrientationChange(e) {
   renderPreview();
 }
 
+// 業者用 v1.0 のファイルのパスワード(照合用の値)。社員用はパスワードなしで開き、保存し直しても残す
+let loadedLock = null;
+
 function collectFormData() {
   const data = {};
   fieldIds.forEach(id => {
@@ -1097,6 +1142,7 @@ function applyLoadedData(data) {
   stampDataUrl4 = data.stampDataUrl4 || null;
   attachments = Array.isArray(data.attachments) ? data.attachments : [];
   a0004 = data.a0004 && data.a0004.values ? data.a0004 : null;
+  loadedLock = data.lock || null;
   extraPages = Number(data.extraPages) || 0;
   items = Array.isArray(data.items) && data.items.length ? trimTrailingEmptyRows(data.items) : [];
   restoreOrientation(data);
@@ -1158,6 +1204,7 @@ async function saveToFile() {
   const data = collectFormData();
   data.items = items;
   data.a0004 = a0004;
+  if (loadedLock) data.lock = loadedLock; // 業者のファイルのパスワード(照合用の値)をそのまま残す(業者用 v1.0)
   const json = JSON.stringify(data, null, 2);
   const fileName = fileBaseName() + QUOTE_EXT;
   if (window.showSaveFilePicker) {

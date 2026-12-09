@@ -252,12 +252,17 @@ legend {
   border-radius: 3px;
 }
 
-.items-input-table .col-name { width: 67%; }
-.items-input-table .col-qty { width: 4%; }
-.items-input-table .col-unit { width: 4%; }
-.items-input-table .col-price { width: 6%; }
-.items-input-table .col-amount { width: 10%; }
-.items-input-table .col-remarks { width: 9%; }
+/* 列の幅は colgroup で決める(table-layout: fixed は最初の行で幅が決まるため、見出しに幅がないと均等になっていた)。
+   2026-12-09 ユーザー指定: 単位は「箇所」程度なので狭く、品名・仕様を広く。数量・単価は右寄せ */
+.items-input-table .col-name { width: 42%; }
+.items-input-table .col-qty { width: 8%; }
+.items-input-table .col-unit { width: 6%; }
+.items-input-table .col-price { width: 13%; }
+.items-input-table .col-amount { width: 14%; }
+.items-input-table .col-remarks { width: 17%; }
+.items-input-table th.num { text-align: right; }
+.items-input-table .col-qty input,
+.items-input-table .col-price input { text-align: right; }
 
 /* 金額(自動計算)は、自動計算の欄と同じ灰色地・点線枠。高さは入力欄にそろえる */
 .items-input-table .item-amount {
@@ -1056,6 +1061,19 @@ table.a4f-b4 .a4f-kensa .a4f-kv.a4f-date { text-align: right; }
   body.print-a0004 .a4f-sheet { page-break-after: always; break-after: page; }
   body.print-a0004 .a4f-sheet:last-child { page-break-after: auto; break-after: auto; }
 }
+/* ファイルのパスワード(業者用 v1.0) */
+.pin-dialog { max-width: 460px; width: calc(100% - 32px); border: none; border-radius: 8px; padding: 20px 24px; box-shadow: 0 10px 30px rgba(0,0,0,.25); color: #1f2937; }
+.pin-dialog::backdrop { background: rgba(0,0,0,.4); }
+.pin-dialog h3 { margin: 0 0 10px; font-size: 17px; color: #1F3F8F; }
+.pin-dialog .pin-msg { font-size: 13.5px; line-height: 1.7; margin-bottom: 12px; }
+.pin-dialog .pin-msg small { color: #6b7280; }
+.pin-dialog .pin-bad { color: #C00000; }
+.pin-dialog label { display: block; font-size: 13px; margin: 0 0 8px; }
+.pin-dialog input { display: block; margin-top: 4px; width: 16em; max-width: 100%; font-size: 18px; letter-spacing: .1em; padding: 4px 8px; border: 1px solid #6b7280; border-radius: 4px; }
+.pin-dialog .pin-err { color: #C00000; font-size: 13px; min-height: 1.2em; margin: 4px 0 8px; }
+.pin-dialog .pin-actions { text-align: right; display: flex; gap: 8px; justify-content: flex-end; }
+.pin-dialog button { padding: 6px 18px; border-radius: 4px; border: 1px solid #1F3F8F; background: #fff; color: #1F3F8F; font-size: 14px; cursor: pointer; }
+.pin-dialog .pin-ok { background: #1F3F8F; color: #fff; }
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1f2937">
@@ -1063,7 +1081,7 @@ table.a4f-b4 .a4f-kensa .a4f-kv.a4f-date { text-align: right; }
 <body class="employee-app">
 
 <div class="toolbar no-print">
-  <h1>社員用見積書アプリ(雄電社様式) <span class="app-version">v2026.12.07.4</span></h1>
+  <h1>社員用見積書アプリ(雄電社様式) <span class="app-version">v2026.12.09</span></h1>
   <div class="toolbar-buttons">
     <button id="btnOpenFile">ファイルを開く</button>
     <input type="file" id="fileInput" accept=".yquo,.json,application/json" style="display:none">
@@ -1157,9 +1175,10 @@ table.a4f-b4 .a4f-kensa .a4f-kv.a4f-date { text-align: right; }
     <fieldset>
       <legend>明細内容 <span class="readonly-badge">閲覧のみ</span></legend>
       <table id="itemsInputTable" class="items-input-table">
+        <colgroup><col class="col-name"><col class="col-qty"><col class="col-unit"><col class="col-price"><col class="col-amount"><col class="col-remarks"></colgroup>
         <thead>
           <tr>
-            <th>品名・仕様</th><th>数量</th><th>単位</th><th>単価</th><th>金額</th><th>備考</th>
+            <th class="col-name">品名・仕様</th><th class="col-qty num">数量</th><th class="col-unit">単位</th><th class="col-price num">単価</th><th class="col-amount num">金額</th><th class="col-remarks">備考</th>
           </tr>
         </thead>
         <tbody id="itemsInputBody"></tbody>
@@ -1168,7 +1187,8 @@ table.a4f-b4 .a4f-kensa .a4f-kv.a4f-date { text-align: right; }
 
     <fieldset>
       <legend>法定福利費・注記 <span class="readonly-badge">閲覧のみ</span></legend>
-      <label>法定福利費(内訳・税抜見積総額に含む) <input type="number" id="welfareCost" min="0" placeholder="円" disabled></label>
+      <label>法定福利費(内訳・税抜見積総額に含む) <input type="text" inputmode="numeric" autocomplete="off" class="amount-input" id="welfareCost" placeholder="円" disabled></label>
+      <p class="form-hint">算出例：労務費 × 15/115</p>
       <label>注記 <textarea id="notes" rows="4" placeholder="特記事項など" disabled></textarea></label>
     </fieldset>
 
@@ -2095,7 +2115,7 @@ function renderItemsInput() {
       <td class="col-name"><input type="text" value="${escapeAttr(item.name)}" disabled></td>
       <td class="col-qty"><input type="number" step="any" value="${item.qty}" disabled></td>
       <td class="col-unit"><input type="text" value="${escapeAttr(item.unit)}" disabled></td>
-      <td class="col-price"><input type="number" step="0.01" value="${item.price}" disabled></td>
+      <td class="col-price"><input type="text" class="amount-input" value="${amountFormat(amountRaw(item.price, true))}" disabled></td>
       <td class="col-amount"><span class="item-amount" data-idx="${idx}">${amount ? yen(amount) : ""}</span></td>
       <td class="col-remarks"><input type="text" value="${escapeAttr(item.remarks)}" disabled></td>
     `;
@@ -2129,8 +2149,49 @@ function escapeAttr(s) {
   return String(s ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;");
 }
 
+// ---- 金額の入力欄の桁区切り(2026-12-09 ユーザー指定) ----
+// 入力欄は type="text"(class="amount-input")にして、打っている間もカンマを付ける。
+// 値を読むとき(getField・明細の読み取り)はカンマを外すので、保存するデータは今までどおりカンマなしの数字。
+// 全角の数字も半角にする。小数を使う欄は data-decimal="1"(小数点は1つだけ残す)
+function amountRaw(text, allowDecimal) {
+  let t = String(text ?? "").replace(/[０-９．]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/[^0-9.]/g, "");
+  const dot = t.indexOf(".");
+  if (!allowDecimal) t = t.replace(/\./g, "");
+  else if (dot >= 0) t = t.slice(0, dot + 1) + t.slice(dot + 1).replace(/\./g, "");
+  return t;
+}
+function amountFormat(raw) {
+  raw = String(raw ?? "");
+  if (raw === "") return "";
+  const [intPart, decPart] = raw.split(".");
+  const grouped = (intPart || "").replace(/^0+(?=[0-9])/, "").replace(/\B(?=([0-9]{3})+(?![0-9]))/g, ",");
+  return decPart !== undefined ? (grouped || "0") + "." + decPart : grouped;
+}
+function isAmountInput(el) {
+  return !!(el && el.classList && el.classList.contains("amount-input"));
+}
+// 打つたびにカンマを付け直す。カーソルは、数字の数で同じ位置に戻す
+function attachAmountInput(el) {
+  if (!el || el.dataset.amountReady) return;
+  el.dataset.amountReady = "1";
+  const allowDecimal = el.dataset.decimal === "1";
+  el.addEventListener("input", () => {
+    const pos = el.selectionStart ?? el.value.length;
+    const before = amountRaw(el.value.slice(0, pos), allowDecimal).length;
+    el.value = amountFormat(amountRaw(el.value, allowDecimal));
+    let n = 0, p = 0;
+    while (p < el.value.length && n < before) { if (el.value[p] !== ",") n++; p++; }
+    try { el.setSelectionRange(p, p); } catch (e) { /* 選択できない欄は何もしない */ }
+  }, true); // ほかの input の処理(再計算・プレビュー)より先に整える
+}
+function setupAmountInputs(root) {
+  (root || document).querySelectorAll(".amount-input").forEach(attachAmountInput);
+}
+document.addEventListener("DOMContentLoaded", () => setupAmountInputs()); // 画面に最初からある金額の欄
+
 function getField(id) {
-  return document.getElementById(id).value;
+  const el = document.getElementById(id);
+  return isAmountInput(el) ? amountRaw(el.value, el.dataset.decimal === "1") : el.value;
 }
 
 // 事業所CD（2026-11-12 基幹系変更に伴い 010〜090 → 100〜700 に変更）。
@@ -2139,7 +2200,8 @@ const BRANCH_TYPE_RENAMED = { "本店|010": "本店|100", "横浜支店|030": "�
 
 function setField(id, value) {
   if (id === "branchType") value = BRANCH_TYPE_RENAMED[value] || value;
-  document.getElementById(id).value = value ?? "";
+  const el = document.getElementById(id);
+  el.value = isAmountInput(el) ? amountFormat(amountRaw(value, el.dataset.decimal === "1")) : (value ?? "");
 }
 
 function splitDate(iso) {
@@ -2687,6 +2749,9 @@ function onOrientationChange(e) {
   renderPreview();
 }
 
+// 業者用 v1.0 のファイルのパスワード(照合用の値)。社員用はパスワードなしで開き、保存し直しても残す
+let loadedLock = null;
+
 function collectFormData() {
   const data = {};
   fieldIds.forEach(id => {
@@ -2858,6 +2923,7 @@ function applyLoadedData(data) {
   stampDataUrl4 = data.stampDataUrl4 || null;
   attachments = Array.isArray(data.attachments) ? data.attachments : [];
   a0004 = data.a0004 && data.a0004.values ? data.a0004 : null;
+  loadedLock = data.lock || null;
   extraPages = Number(data.extraPages) || 0;
   items = Array.isArray(data.items) && data.items.length ? trimTrailingEmptyRows(data.items) : [];
   restoreOrientation(data);
@@ -2919,6 +2985,7 @@ async function saveToFile() {
   const data = collectFormData();
   data.items = items;
   data.a0004 = a0004;
+  if (loadedLock) data.lock = loadedLock; // 業者のファイルのパスワード(照合用の値)をそのまま残す(業者用 v1.0)
   const json = JSON.stringify(data, null, 2);
   const fileName = fileBaseName() + QUOTE_EXT;
   if (window.showSaveFilePicker) {

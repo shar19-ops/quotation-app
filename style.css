@@ -244,12 +244,17 @@ legend {
   border-radius: 3px;
 }
 
-.items-input-table .col-name { width: 67%; }
-.items-input-table .col-qty { width: 4%; }
-.items-input-table .col-unit { width: 4%; }
-.items-input-table .col-price { width: 6%; }
-.items-input-table .col-amount { width: 10%; }
-.items-input-table .col-remarks { width: 9%; }
+/* 列の幅は colgroup で決める(table-layout: fixed は最初の行で幅が決まるため、見出しに幅がないと均等になっていた)。
+   2026-12-09 ユーザー指定: 単位は「箇所」程度なので狭く、品名・仕様を広く。数量・単価は右寄せ */
+.items-input-table .col-name { width: 42%; }
+.items-input-table .col-qty { width: 8%; }
+.items-input-table .col-unit { width: 6%; }
+.items-input-table .col-price { width: 13%; }
+.items-input-table .col-amount { width: 14%; }
+.items-input-table .col-remarks { width: 17%; }
+.items-input-table th.num { text-align: right; }
+.items-input-table .col-qty input,
+.items-input-table .col-price input { text-align: right; }
 
 /* 金額(自動計算)は、自動計算の欄と同じ灰色地・点線枠。高さは入力欄にそろえる */
 .items-input-table .item-amount {
@@ -1048,3 +1053,16 @@ table.a4f-b4 .a4f-kensa .a4f-kv.a4f-date { text-align: right; }
   body.print-a0004 .a4f-sheet { page-break-after: always; break-after: page; }
   body.print-a0004 .a4f-sheet:last-child { page-break-after: auto; break-after: auto; }
 }
+/* ファイルのパスワード(業者用 v1.0) */
+.pin-dialog { max-width: 460px; width: calc(100% - 32px); border: none; border-radius: 8px; padding: 20px 24px; box-shadow: 0 10px 30px rgba(0,0,0,.25); color: #1f2937; }
+.pin-dialog::backdrop { background: rgba(0,0,0,.4); }
+.pin-dialog h3 { margin: 0 0 10px; font-size: 17px; color: #1F3F8F; }
+.pin-dialog .pin-msg { font-size: 13.5px; line-height: 1.7; margin-bottom: 12px; }
+.pin-dialog .pin-msg small { color: #6b7280; }
+.pin-dialog .pin-bad { color: #C00000; }
+.pin-dialog label { display: block; font-size: 13px; margin: 0 0 8px; }
+.pin-dialog input { display: block; margin-top: 4px; width: 16em; max-width: 100%; font-size: 18px; letter-spacing: .1em; padding: 4px 8px; border: 1px solid #6b7280; border-radius: 4px; }
+.pin-dialog .pin-err { color: #C00000; font-size: 13px; min-height: 1.2em; margin: 4px 0 8px; }
+.pin-dialog .pin-actions { text-align: right; display: flex; gap: 8px; justify-content: flex-end; }
+.pin-dialog button { padding: 6px 18px; border-radius: 4px; border: 1px solid #1F3F8F; background: #fff; color: #1F3F8F; font-size: 14px; cursor: pointer; }
+.pin-dialog .pin-ok { background: #1F3F8F; color: #fff; }
