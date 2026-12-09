@@ -1,4 +1,4 @@
-// ===== 本-購買-A0004 見積依頼書／注文書付属書(Y-Format で作成したJSON)の取込・閲覧・印刷 =====
+// ===== 本-購買-A0004 見積依頼書／注文書付属書(Y-Format で保存したファイル .yfmt / 以前の .json。中身はJSON)の取込・閲覧・印刷 =====
 // 業者用・社員用の両方で使う。見た目は Y-Format の A0004 の縦(正規版)に合わせた閲覧専用の表示。
 // 項目・約款の文言は Y-Format の forms/kobai-a0004.js と同じ(Y-Format側の様式を変えたらここも合わせる)。
 //
@@ -123,7 +123,7 @@
     if (doc && Array.isArray(doc.items) && "projectNo" in doc) throw new Error("見積書のデータファイルです。見積書は「ファイルを開く」から読み込んでください。");
     const kind = doc && FORMS[doc.form];
     if (!kind || !doc.values || typeof doc.values !== "object") {
-      throw new Error("本-購買-A0004 見積依頼書／注文書付属書(Y-Formatで保存したJSON)ではありません。"
+      throw new Error("本-購買-A0004 見積依頼書／注文書付属書(Y-Formatで保存した .yfmt / .json のファイル)ではありません。"
         + (doc && doc.code ? `\n(このファイルの帳票: ${doc.code} ${doc.title || ""})` : ""));
     }
     const v = doc.values;
