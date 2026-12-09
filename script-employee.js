@@ -1206,8 +1206,9 @@ const QUOTE_EXT = ".yquo";
 const QUOTE_MIME = "application/x-yudensha-quotation";
 const QUOTE_OPEN_TYPES = [{ description: "見積書データ(.yquo / 以前の .json)", accept: { [QUOTE_MIME]: [QUOTE_EXT], "application/json": [".json"] } }];
 
+// .yfmt は Y-Format のファイル(見積依頼書。2026-12-08 から Y-Format は .yfmt で保存する)
 function isQuoteFileName(name) {
-  return /\.(yquo|json)$/i.test(name || "");
+  return /\.(yquo|json|yfmt)$/i.test(name || "");
 }
 
 function isA0004Doc(doc) {
