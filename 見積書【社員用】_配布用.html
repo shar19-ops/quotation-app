@@ -1473,7 +1473,7 @@ table.a4f-b4 .a4f-kensa .a4f-kv.a4f-date { text-align: right; }
 });
 </script>
 <script>
-// ===== 本-購買-A0004 見積依頼書／注文書付属書(Y-Format で作成したJSON)の取込・閲覧・印刷 =====
+// ===== 本-購買-A0004 見積依頼書／注文書付属書(Y-Format で保存したファイル .yfmt / 以前の .json。中身はJSON)の取込・閲覧・印刷 =====
 // 業者用・社員用の両方で使う。見た目は Y-Format の A0004 の縦(正規版)に合わせた閲覧専用の表示。
 // 項目・約款の文言は Y-Format の forms/kobai-a0004.js と同じ(Y-Format側の様式を変えたらここも合わせる)。
 //
@@ -1598,7 +1598,7 @@ table.a4f-b4 .a4f-kensa .a4f-kv.a4f-date { text-align: right; }
     if (doc && Array.isArray(doc.items) && "projectNo" in doc) throw new Error("見積書のデータファイルです。見積書は「ファイルを開く」から読み込んでください。");
     const kind = doc && FORMS[doc.form];
     if (!kind || !doc.values || typeof doc.values !== "object") {
-      throw new Error("本-購買-A0004 見積依頼書／注文書付属書(Y-Formatで保存したJSON)ではありません。"
+      throw new Error("本-購買-A0004 見積依頼書／注文書付属書(Y-Formatで保存した .yfmt / .json のファイル)ではありません。"
         + (doc && doc.code ? `\n(このファイルの帳票: ${doc.code} ${doc.title || ""})` : ""));
     }
     const v = doc.values;
@@ -2967,8 +2967,9 @@ const QUOTE_EXT = ".yquo";
 const QUOTE_MIME = "application/x-yudensha-quotation";
 const QUOTE_OPEN_TYPES = [{ description: "見積書データ(.yquo / 以前の .json)", accept: { [QUOTE_MIME]: [QUOTE_EXT], "application/json": [".json"] } }];
 
+// .yfmt は Y-Format のファイル(見積依頼書。2026-12-08 から Y-Format は .yfmt で保存する)
 function isQuoteFileName(name) {
-  return /\.(yquo|json)$/i.test(name || "");
+  return /\.(yquo|json|yfmt)$/i.test(name || "");
 }
 
 function isA0004Doc(doc) {
