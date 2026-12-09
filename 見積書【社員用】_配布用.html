@@ -1056,6 +1056,19 @@ table.a4f-b4 .a4f-kensa .a4f-kv.a4f-date { text-align: right; }
   body.print-a0004 .a4f-sheet { page-break-after: always; break-after: page; }
   body.print-a0004 .a4f-sheet:last-child { page-break-after: auto; break-after: auto; }
 }
+/* ファイルのパスワード(業者用 v1.0) */
+.pin-dialog { max-width: 460px; width: calc(100% - 32px); border: none; border-radius: 8px; padding: 20px 24px; box-shadow: 0 10px 30px rgba(0,0,0,.25); color: #1f2937; }
+.pin-dialog::backdrop { background: rgba(0,0,0,.4); }
+.pin-dialog h3 { margin: 0 0 10px; font-size: 17px; color: #1F3F8F; }
+.pin-dialog .pin-msg { font-size: 13.5px; line-height: 1.7; margin-bottom: 12px; }
+.pin-dialog .pin-msg small { color: #6b7280; }
+.pin-dialog .pin-bad { color: #C00000; }
+.pin-dialog label { display: block; font-size: 13px; margin: 0 0 8px; }
+.pin-dialog input { display: block; margin-top: 4px; width: 8em; font-size: 20px; letter-spacing: .4em; padding: 4px 8px; border: 1px solid #6b7280; border-radius: 4px; }
+.pin-dialog .pin-err { color: #C00000; font-size: 13px; min-height: 1.2em; margin: 4px 0 8px; }
+.pin-dialog .pin-actions { text-align: right; display: flex; gap: 8px; justify-content: flex-end; }
+.pin-dialog button { padding: 6px 18px; border-radius: 4px; border: 1px solid #1F3F8F; background: #fff; color: #1F3F8F; font-size: 14px; cursor: pointer; }
+.pin-dialog .pin-ok { background: #1F3F8F; color: #fff; }
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1f2937">
@@ -1063,7 +1076,7 @@ table.a4f-b4 .a4f-kensa .a4f-kv.a4f-date { text-align: right; }
 <body class="employee-app">
 
 <div class="toolbar no-print">
-  <h1>社員用見積書アプリ(雄電社様式) <span class="app-version">v2026.12.07.4</span></h1>
+  <h1>社員用見積書アプリ(雄電社様式) <span class="app-version">v2026.12.09</span></h1>
   <div class="toolbar-buttons">
     <button id="btnOpenFile">ファイルを開く</button>
     <input type="file" id="fileInput" accept=".yquo,.json,application/json" style="display:none">
@@ -2687,6 +2700,9 @@ function onOrientationChange(e) {
   renderPreview();
 }
 
+// 業者用 v1.0 のファイルのパスワード(照合用の値)。社員用はパスワードなしで開き、保存し直しても残す
+let loadedLock = null;
+
 function collectFormData() {
   const data = {};
   fieldIds.forEach(id => {
@@ -2858,6 +2874,7 @@ function applyLoadedData(data) {
   stampDataUrl4 = data.stampDataUrl4 || null;
   attachments = Array.isArray(data.attachments) ? data.attachments : [];
   a0004 = data.a0004 && data.a0004.values ? data.a0004 : null;
+  loadedLock = data.lock || null;
   extraPages = Number(data.extraPages) || 0;
   items = Array.isArray(data.items) && data.items.length ? trimTrailingEmptyRows(data.items) : [];
   restoreOrientation(data);
@@ -2919,6 +2936,7 @@ async function saveToFile() {
   const data = collectFormData();
   data.items = items;
   data.a0004 = a0004;
+  if (loadedLock) data.lock = loadedLock; // 業者のファイルのパスワード(照合用の値)をそのまま残す(業者用 v1.0)
   const json = JSON.stringify(data, null, 2);
   const fileName = fileBaseName() + QUOTE_EXT;
   if (window.showSaveFilePicker) {

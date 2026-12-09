@@ -926,6 +926,9 @@ function onOrientationChange(e) {
   renderPreview();
 }
 
+// 業者用 v1.0 のファイルのパスワード(照合用の値)。社員用はパスワードなしで開き、保存し直しても残す
+let loadedLock = null;
+
 function collectFormData() {
   const data = {};
   fieldIds.forEach(id => {
@@ -1097,6 +1100,7 @@ function applyLoadedData(data) {
   stampDataUrl4 = data.stampDataUrl4 || null;
   attachments = Array.isArray(data.attachments) ? data.attachments : [];
   a0004 = data.a0004 && data.a0004.values ? data.a0004 : null;
+  loadedLock = data.lock || null;
   extraPages = Number(data.extraPages) || 0;
   items = Array.isArray(data.items) && data.items.length ? trimTrailingEmptyRows(data.items) : [];
   restoreOrientation(data);
@@ -1158,6 +1162,7 @@ async function saveToFile() {
   const data = collectFormData();
   data.items = items;
   data.a0004 = a0004;
+  if (loadedLock) data.lock = loadedLock; // 業者のファイルのパスワード(照合用の値)をそのまま残す(業者用 v1.0)
   const json = JSON.stringify(data, null, 2);
   const fileName = fileBaseName() + QUOTE_EXT;
   if (window.showSaveFilePicker) {

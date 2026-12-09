@@ -10,12 +10,11 @@
 <body>
 
 <div class="toolbar no-print">
-  <h1>雄電社指定見積書 <span class="app-version">v4</span></h1>
+  <h1>雄電社指定見積書 <span class="app-version">v1.0</span></h1>
   <div class="toolbar-buttons">
     <button id="btnNew">新規作成</button>
     <button id="btnSave">保存</button>
     <button id="btnSaveFile">ファイルに保存</button>
-    <button id="btnSaveInternalHtml">社内回送用に保存(HTML)</button>
     <button id="btnOpenFile">ファイルを開く</button>
     <input type="file" id="fileInput" accept=".yquo,.json,application/json" style="display:none">
     <button id="btnPrint">プレビュー</button>
@@ -25,8 +24,7 @@
     <option value="blue" selected>青</option>
     <option value="red">赤</option>
   </select>
-  <p class="hint">「保存」はブラウザ内に自動保存します。「ファイルに保存」は任意のフォルダにファイルとして保存し、「ファイルを開く」でそのファイルを読み込めます(画面にファイルをドラッグ＆ドロップしても開けます)。「プレビュー」を押すと印刷プレビューが開きます。</p>
-  <p class="hint">「社内回送用に保存(HTML)」は、今の入力内容を含んだこのアプリ自体のコピーを1つのHTMLファイルとして保存します。受け取った人はこのアプリを持っていなくてもブラウザで開くだけで内容を確認・印刷でき、社内の確認・回覧用に適しています(配布用の単一HTMLファイルで開いている場合のみ使用できます)。</p>
+  <p class="hint">「保存」はブラウザ内に自動保存します。「ファイルに保存」は任意のフォルダにファイルとして保存し(初めて保存するときに、ファイルを守るパスワード〈数字4桁〉を1回だけ決めます。このパソコンに記憶されます)、「ファイルを開く」でそのファイルを読み込めます(画面にファイルをドラッグ＆ドロップしても開けます)。「プレビュー」を押すと印刷プレビューが開きます。</p>
   <p class="hint hint-notice">電子印が押印されている場合、ファイルに保存した見積書データ(「.yquo」ファイル)を担当者宛にメールにて送ってください。電子印がない場合は印刷して押印後、郵送ください。</p>
 </div>
 

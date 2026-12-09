@@ -1123,6 +1123,9 @@ async function saveToFile() {
   saveDraft();
   const data = collectFormData();
   data.items = items;
+  const pin = await ensureVendorPin();
+  if (!pin) return;
+  data.lock = await makeLock(pin);
   const json = JSON.stringify(data, null, 2);
 
   if (window.showSaveFilePicker) {
@@ -1154,91 +1157,8 @@ async function saveToFile() {
   URL.revokeObjectURL(url);
 }
 
-// ===== 社内回送用HTML保存 =====
-// 業者が保存するJSONは受け取った側もこのアプリが無いと開けず不便なため、
-// 現在の入力内容を埋め込んだ「このアプリ自体のコピー」を1つのHTMLファイルとして書き出す。
-// 配布用(単一HTML化)バージョンで開いている場合のみ動作する(開発版はstyle.css/script.js等が
-// 別ファイル参照のままのため、自己完結なコピーにならない)。
-
-function isBundledSingleFile() {
-  return !document.querySelector('link[rel="stylesheet"][href="style.css"]');
-}
-
-function suggestedInternalHtmlFileName() {
-  return suggestedFileName().replace(/\.json$/, "") + "_社内確認用.html";
-}
-
-// 単一HTML化ビルドと同じ理由(埋め込みJSON内に "</script" が含まれるとタグが途中で
-// 閉じてしまいページが壊れる)で、埋め込む前に必ずエスケープする。
-function escapeScriptCloseText(text) {
-  return text.replace(/<\/script/gi, "<\\/script");
-}
-
-function buildInternalForwardHtml() {
-  closePrintPreview();
-  closeCsvImportModal();
-  closeA0004Modals();
-  const data = collectFormData();
-  data.items = items;
-  const json = escapeScriptCloseText(JSON.stringify(data));
-
-  const clone = document.documentElement.cloneNode(true);
-  // 動的に書き換わる要素は空にしておく(bootstrapのapplyLoadedData()実行時に再構築される)
-  clone.querySelectorAll("#overlayLayer, #overlayLayerAlt, #previewLayerA, #previewLayerB, #itemsInputBody, #attachmentList, #csvImportBody, #a0004View, #a0004VendorList, #a0004Print")
-    .forEach(el => { el.innerHTML = ""; });
-  const previewModalEl = clone.querySelector("#previewModal");
-  if (previewModalEl) previewModalEl.style.display = "none";
-  const csvModalEl = clone.querySelector("#csvImportModal");
-  if (csvModalEl) csvModalEl.style.display = "none";
-  clone.querySelectorAll('input[type="file"]').forEach(el => el.removeAttribute("value"));
-
-  const bootstrap = document.createElement("script");
-  bootstrap.textContent =
-    'document.addEventListener("DOMContentLoaded", function () {\n' +
-    '  if (typeof applyLoadedData === "function") {\n' +
-    '    applyLoadedData(' + json + ');\n' +
-    '  }\n' +
-    '});';
-  clone.querySelector("body").appendChild(bootstrap);
-
-  return "<!DOCTYPE html>\n" + clone.outerHTML;
-}
-
-async function saveToInternalHtml() {
-  if (!isBundledSingleFile()) {
-    alert("この機能は配布用(単一HTML)ファイルでのみ利用できます。開発版では使用できません。");
-    return;
-  }
-  if (!confirmQuoteDate("保存")) return;
-  saveDraft();
-  const htmlText = buildInternalForwardHtml();
-  const fileName = suggestedInternalHtmlFileName();
-
-  if (window.showSaveFilePicker) {
-    try {
-      const handle = await window.showSaveFilePicker({
-        suggestedName: fileName,
-        types: [{ description: "見積書(社内回送用HTML)", accept: { "text/html": [".html"] } }]
-      });
-      const writable = await handle.createWritable();
-      await writable.write(htmlText);
-      await writable.close();
-    } catch (err) {
-      if (err.name !== "AbortError") alert("保存に失敗しました: " + err.message);
-    }
-    return;
-  }
-
-  const blob = new Blob([htmlText], { type: "text/html" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
-}
+// 「社内回送用に保存(HTML)」は v1.0(2026-12-09)で廃止。業者用アプリのコピーにデータと電子印が入り、
+// パスワードなしで開き直せてしまうため(社内では社員用アプリで .yquo を開く)
 
 function applyLoadedData(data) {
   fieldIds.forEach(id => {
@@ -1266,6 +1186,99 @@ function applyLoadedData(data) {
 const QUOTE_EXT = ".yquo";
 const QUOTE_MIME = "application/x-yudensha-quotation";
 const QUOTE_OPEN_TYPES = [{ description: "見積書データ(.yquo / 以前の .json)", accept: { [QUOTE_MIME]: [QUOTE_EXT], "application/json": [".json"] } }];
+
+// ---- ファイルのパスワード(業者用 v1.0、2026-12-09 ユーザー指定) ----
+// 社員が業者用アプリで業者のファイルを開いて作り直す(電子印の使い回し)のを止めるため。
+// ・業者は最初に保存するときに数字4桁を1回だけ決める。このブラウザに記憶し、次からは聞かない
+// ・保存するファイルには照合用の値(lock: salt と SHA-256)だけを入れ、パスワードそのものは入れない
+// ・業者用アプリでファイルを開くとき、記憶しているパスワードで合えばそのまま開く。合わなければ入力を求める
+// ・社員用アプリ(script-employee.js)はパスワードなしで開く(lock は保存し直したファイルにもそのまま残す)
+// ・雄電社はパスワードに一切関与しない(業者が決める)。完全な防止ではなく、安易な使い回しを止めるためのもの
+// 請求書アプリ(業者用)と同じ記憶場所を使う(同じパソコンなら見積書・請求書で同じパスワード)
+const VENDOR_PIN_KEY = "yudensha.vendorPin";
+
+function readVendorPin() {
+  try { return localStorage.getItem(VENDOR_PIN_KEY) || ""; } catch (e) { return ""; }
+}
+function rememberVendorPin(pin) {
+  try { localStorage.setItem(VENDOR_PIN_KEY, pin); } catch (e) { /* 記憶できなくても保存・開くはできる */ }
+}
+
+async function pinHash(salt, pin) {
+  const bytes = new TextEncoder().encode(salt + ":" + pin);
+  const buf = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function makeLock(pin) {
+  const salt = Array.from(crypto.getRandomValues(new Uint8Array(16))).map(b => b.toString(16).padStart(2, "0")).join("");
+  return { v: 1, salt, hash: await pinHash(salt, pin) };
+}
+
+// パスワードを入れる画面。mode "set" は2回入力して決める、"ask" は1回入力。取り消しは null
+function askPin(mode, message) {
+  return new Promise(resolve => {
+    const dlg = document.createElement("dialog");
+    dlg.className = "pin-dialog";
+    const field = (id, label) =>
+      `<label>${label}<input id="${id}" type="password" inputmode="numeric" autocomplete="off" maxlength="4" pattern="[0-9]{4}"></label>`;
+    dlg.innerHTML =
+      `<h3>${mode === "set" ? "ファイルのパスワードを決めてください" : "パスワードを入力してください"}</h3>` +
+      `<div class="pin-msg">${message}</div>` +
+      field("pinA", "パスワード(数字4桁)") + (mode === "set" ? field("pinB", "もう一度") : "") +
+      `<p class="pin-err" aria-live="polite"></p>` +
+      `<div class="pin-actions"><button type="button" class="pin-cancel">やめる</button><button type="button" class="pin-ok">OK</button></div>`;
+    const err = dlg.querySelector(".pin-err");
+    let done = false;
+    const finish = (value) => { if (done) return; done = true; dlg.close(); dlg.remove(); resolve(value); };
+    const submit = () => {
+      const a = dlg.querySelector("#pinA").value.trim();
+      if (!/^[0-9]{4}$/.test(a)) { err.textContent = "数字4桁で入力してください。"; return; }
+      if (mode === "set" && a !== dlg.querySelector("#pinB").value.trim()) { err.textContent = "2回の入力が合っていません。"; return; }
+      finish(a);
+    };
+    dlg.querySelector(".pin-ok").addEventListener("click", submit);
+    dlg.querySelector(".pin-cancel").addEventListener("click", () => finish(null));
+    dlg.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); submit(); } });
+    dlg.addEventListener("cancel", e => { e.preventDefault(); finish(null); });
+    document.body.appendChild(dlg);
+    dlg.showModal();
+    dlg.querySelector("#pinA").focus();
+  });
+}
+
+// 保存の前に呼ぶ。記憶しているパスワードを返す。まだなければ決めてもらう(やめたら null)
+async function ensureVendorPin() {
+  const saved = readVendorPin();
+  if (saved) return saved;
+  const pin = await askPin("set",
+    "保存するファイルを守るためのパスワードです。<strong>最初の1回だけ</strong>決めてください。" +
+    "このパソコンに記憶されるので、次からは入力不要です。<br>" +
+    "保存したファイルを<strong>別のパソコン</strong>で開くときに必要になります。忘れないよう控えてください。<br>" +
+    "<small>パスワードは貴社で管理してください(雄電社には伝えないでください。雄電社では分かりません)。</small>");
+  if (pin) rememberVendorPin(pin);
+  return pin;
+}
+
+// 業者用アプリでファイルを開く前に呼ぶ。開いてよければ true
+async function unlockFile(lock, fileName) {
+  if (!lock || !lock.salt || !lock.hash) return true; // パスワードのないファイル
+  const saved = readVendorPin();
+  if (saved && await pinHash(lock.salt, saved) === lock.hash) return true;
+  let message = "「" + fileName + "」はパスワードで守られています。<br>ファイルを作った会社のパスワード(数字4桁)を入力してください。";
+  for (let i = 0; i < 5; i++) {
+    const pin = await askPin("ask", message);
+    if (pin === null) return false;
+    if (await pinHash(lock.salt, pin) === lock.hash) {
+      if (!saved) rememberVendorPin(pin); // 新しいパソコンで初めて開いたときは記憶する
+      return true;
+    }
+    message = "<strong class=\"pin-bad\">パスワードが違います。</strong><br>ファイルを作った会社のパスワード(数字4桁)を入力してください。";
+  }
+  alert("パスワードが違うため、開けませんでした。");
+  return false;
+}
+
 
 // .yfmt は Y-Format のファイル(見積依頼書。2026-12-08 から Y-Format は .yfmt で保存する)
 function isQuoteFileName(name) {
@@ -1301,6 +1314,7 @@ async function loadQuoteFile(file) {
     return;
   }
   if (!confirm("「" + file.name + "」を開きます。\n今入力している内容は置き換わります。よろしいですか？")) return;
+  if (!(await unlockFile(doc.lock, file.name))) return;
   applyLoadedData(doc);
 }
 
@@ -1874,7 +1888,6 @@ document.addEventListener("DOMContentLoaded", () => {
     alert("保存しました。");
   });
   document.getElementById("btnSaveFile").addEventListener("click", saveToFile);
-  document.getElementById("btnSaveInternalHtml").addEventListener("click", saveToInternalHtml);
   document.getElementById("btnOpenFile").addEventListener("click", openFromFile);
   document.getElementById("fileInput").addEventListener("change", async (e) => {
     const file = e.target.files[0];
