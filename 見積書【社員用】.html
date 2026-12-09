@@ -104,9 +104,10 @@
     <fieldset>
       <legend>明細内容 <span class="readonly-badge">閲覧のみ</span></legend>
       <table id="itemsInputTable" class="items-input-table">
+        <colgroup><col class="col-name"><col class="col-qty"><col class="col-unit"><col class="col-price"><col class="col-amount"><col class="col-remarks"></colgroup>
         <thead>
           <tr>
-            <th>品名・仕様</th><th>数量</th><th>単位</th><th>単価</th><th>金額</th><th>備考</th>
+            <th class="col-name">品名・仕様</th><th class="col-qty num">数量</th><th class="col-unit">単位</th><th class="col-price num">単価</th><th class="col-amount num">金額</th><th class="col-remarks">備考</th>
           </tr>
         </thead>
         <tbody id="itemsInputBody"></tbody>

@@ -252,12 +252,17 @@ legend {
   border-radius: 3px;
 }
 
-.items-input-table .col-name { width: 67%; }
-.items-input-table .col-qty { width: 4%; }
-.items-input-table .col-unit { width: 4%; }
-.items-input-table .col-price { width: 6%; }
-.items-input-table .col-amount { width: 10%; }
-.items-input-table .col-remarks { width: 9%; }
+/* 列の幅は colgroup で決める(table-layout: fixed は最初の行で幅が決まるため、見出しに幅がないと均等になっていた)。
+   2026-12-09 ユーザー指定: 単位は「箇所」程度なので狭く、品名・仕様を広く。数量・単価は右寄せ */
+.items-input-table .col-name { width: 42%; }
+.items-input-table .col-qty { width: 8%; }
+.items-input-table .col-unit { width: 6%; }
+.items-input-table .col-price { width: 13%; }
+.items-input-table .col-amount { width: 14%; }
+.items-input-table .col-remarks { width: 17%; }
+.items-input-table th.num { text-align: right; }
+.items-input-table .col-qty input,
+.items-input-table .col-price input { text-align: right; }
 
 /* 金額(自動計算)は、自動計算の欄と同じ灰色地・点線枠。高さは入力欄にそろえる */
 .items-input-table .item-amount {
@@ -1206,9 +1211,10 @@ table.a4f-b4 .a4f-kensa .a4f-kv.a4f-date { text-align: right; }
     <fieldset>
       <legend>明細内容</legend>
       <table id="itemsInputTable" class="items-input-table">
+        <colgroup><col class="col-name"><col class="col-qty"><col class="col-unit"><col class="col-price"><col class="col-amount"><col class="col-remarks"></colgroup>
         <thead>
           <tr>
-            <th>品名・仕様</th><th>数量</th><th>単位</th><th>単価</th><th>金額</th><th>備考</th>
+            <th class="col-name">品名・仕様</th><th class="col-qty num">数量</th><th class="col-unit">単位</th><th class="col-price num">単価</th><th class="col-amount num">金額</th><th class="col-remarks">備考</th>
           </tr>
         </thead>
         <tbody id="itemsInputBody"></tbody>
