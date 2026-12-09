@@ -1189,7 +1189,7 @@ const QUOTE_OPEN_TYPES = [{ description: "見積書データ(.yquo / 以前の .
 
 // ---- ファイルのパスワード(業者用 v1.0、2026-12-09 ユーザー指定) ----
 // 社員が業者用アプリで業者のファイルを開いて作り直す(電子印の使い回し)のを止めるため。
-// ・業者は最初に保存するときに数字4桁を1回だけ決める。このブラウザに記憶し、次からは聞かない
+// ・業者は最初に保存するときにパスワード(英数字6文字以上。2026-12-09 に数字4桁から変更)を1回だけ決める。このブラウザに記憶し、次からは聞かない
 // ・保存するファイルには照合用の値(lock: salt と SHA-256)だけを入れ、パスワードそのものは入れない
 // ・業者用アプリでファイルを開くとき、記憶しているパスワードで合えばそのまま開く。合わなければ入力を求める
 // ・社員用アプリ(script-employee.js)はパスワードなしで開く(lock は保存し直したファイルにもそのまま残す)
@@ -1215,17 +1215,36 @@ async function makeLock(pin) {
   return { v: 1, salt, hash: await pinHash(salt, pin) };
 }
 
+// パスワードの決まり(2026-12-09 ユーザー指定): 6文字以上の英数字で、英字と数字を両方含む。大文字・小文字は区別する。
+// 推測されやすいもの(「abc123」「aaa111」のような並び・繰り返しだけ、よく使われる語)は断る。問題なければ ""
+const PIN_RULE_TEXT = "英数字6文字以上(英字と数字を両方入れる。大文字・小文字は区別します)";
+function pinProblem(pin) {
+  if (pin.length < 6) return "6文字以上にしてください。";
+  if (!/^[A-Za-z0-9]+$/.test(pin)) return "英字(a〜z、A〜Z)と数字(0〜9)だけで入力してください。";
+  if (!/[A-Za-z]/.test(pin) || !/[0-9]/.test(pin)) return "英字と数字を両方入れてください。";
+  const low = pin.toLowerCase();
+  const plain = (s) => s.length < 2 || [...s].every((c, i) => i === 0 || c === s[i - 1]) ||
+    [...s].every((c, i) => i === 0 || c.charCodeAt(0) === s.charCodeAt(i - 1) + 1) ||
+    [...s].every((c, i) => i === 0 || c.charCodeAt(0) === s.charCodeAt(i - 1) - 1);
+  const blocks = low.match(/[a-z]+|[0-9]+/g) || [];
+  const common = ["password", "passwd", "pass", "qwerty", "qwert", "qwe", "asdf", "zxcv", "yudensha", "yuden", "admin", "user", "test"];
+  if ((blocks.length <= 2 && blocks.every(plain)) || common.some(w => low.includes(w))) {
+    return "推測されやすいパスワードです。別のものにしてください。";
+  }
+  return "";
+}
+
 // パスワードを入れる画面。mode "set" は2回入力して決める、"ask" は1回入力。取り消しは null
 function askPin(mode, message) {
   return new Promise(resolve => {
     const dlg = document.createElement("dialog");
     dlg.className = "pin-dialog";
     const field = (id, label) =>
-      `<label>${label}<input id="${id}" type="password" inputmode="numeric" autocomplete="off" maxlength="4" pattern="[0-9]{4}"></label>`;
+      `<label>${label}<input id="${id}" type="password" autocomplete="new-password" spellcheck="false" maxlength="32"></label>`;
     dlg.innerHTML =
       `<h3>${mode === "set" ? "ファイルのパスワードを決めてください" : "パスワードを入力してください"}</h3>` +
       `<div class="pin-msg">${message}</div>` +
-      field("pinA", "パスワード(数字4桁)") + (mode === "set" ? field("pinB", "もう一度") : "") +
+      field("pinA", mode === "set" ? "パスワード(" + PIN_RULE_TEXT + ")" : "パスワード") + (mode === "set" ? field("pinB", "もう一度") : "") +
       `<p class="pin-err" aria-live="polite"></p>` +
       `<div class="pin-actions"><button type="button" class="pin-cancel">やめる</button><button type="button" class="pin-ok">OK</button></div>`;
     const err = dlg.querySelector(".pin-err");
@@ -1233,7 +1252,9 @@ function askPin(mode, message) {
     const finish = (value) => { if (done) return; done = true; dlg.close(); dlg.remove(); resolve(value); };
     const submit = () => {
       const a = dlg.querySelector("#pinA").value.trim();
-      if (!/^[0-9]{4}$/.test(a)) { err.textContent = "数字4桁で入力してください。"; return; }
+      if (!a) { err.textContent = "パスワードを入力してください。"; return; }
+      const problem = mode === "set" ? pinProblem(a) : "";
+      if (problem) { err.textContent = problem; return; }
       if (mode === "set" && a !== dlg.querySelector("#pinB").value.trim()) { err.textContent = "2回の入力が合っていません。"; return; }
       finish(a);
     };
@@ -1265,7 +1286,7 @@ async function unlockFile(lock, fileName) {
   if (!lock || !lock.salt || !lock.hash) return true; // パスワードのないファイル
   const saved = readVendorPin();
   if (saved && await pinHash(lock.salt, saved) === lock.hash) return true;
-  let message = "「" + fileName + "」はパスワードで守られています。<br>ファイルを作った会社のパスワード(数字4桁)を入力してください。";
+  let message = "「" + fileName + "」はパスワードで守られています。<br>ファイルを作った会社のパスワードを入力してください。";
   for (let i = 0; i < 5; i++) {
     const pin = await askPin("ask", message);
     if (pin === null) return false;
@@ -1273,7 +1294,7 @@ async function unlockFile(lock, fileName) {
       if (!saved) rememberVendorPin(pin); // 新しいパソコンで初めて開いたときは記憶する
       return true;
     }
-    message = "<strong class=\"pin-bad\">パスワードが違います。</strong><br>ファイルを作った会社のパスワード(数字4桁)を入力してください。";
+    message = "<strong class=\"pin-bad\">パスワードが違います。</strong><br>ファイルを作った会社のパスワードを入力してください。";
   }
   alert("パスワードが違うため、開けませんでした。");
   return false;
