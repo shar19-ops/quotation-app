@@ -758,6 +758,12 @@ legend {
   cursor: default;
 }
 
+/* 業者の社判・印(canvas)はマウス操作を受けない(右クリック・ドラッグで取り出せないように) */
+.employee-app .ov-stamp-protected {
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
 .employee-app .attachment-empty {
   color: #9ca3af;
   font-style: italic;

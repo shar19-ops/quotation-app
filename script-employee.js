@@ -39,6 +39,33 @@ let stampDataUrl2 = null;
 let stampDataUrl3 = null;
 let stampDataUrl4 = null; // 社判
 
+// ---- 業者の社判・印をコピーしにくくする(2026-12-10 ユーザー指定) ----
+// <img> のままだと、右クリックの「画像をコピー」「名前を付けて画像を保存」、ドラッグ、
+// 範囲選択してのコピーで、業者の社判・印の画像を取り出せてしまう。
+// <canvas> に描き、マウス操作を受けない(CSS の .ov-stamp-protected)ようにする。
+// 画面のスクリーンショットや印刷までは防げない(抑止のため)。
+const stampImageCache = new Map();
+function makeStampCanvas(dataUrl, className) {
+  const canvas = document.createElement("canvas");
+  canvas.className = className;
+  canvas.setAttribute("aria-hidden", "true");
+  const draw = (im) => {
+    canvas.width = im.naturalWidth || 1;
+    canvas.height = im.naturalHeight || 1;
+    canvas.getContext("2d").drawImage(im, 0, 0);
+  };
+  let im = stampImageCache.get(dataUrl);
+  if (!im) {
+    if (stampImageCache.size > 20) stampImageCache.clear();
+    im = new Image();
+    im.src = dataUrl;
+    stampImageCache.set(dataUrl, im);
+  }
+  if (im.complete && im.naturalWidth) draw(im);
+  else im.addEventListener("load", () => draw(im), { once: true });
+  return canvas;
+}
+
 let attachments = []; // [{name, type, dataUrl}]
 let a0004 = null; // 業者が取り込んだ見積依頼書(本-購買-A0004)。閲覧・印刷のみ
 
@@ -819,9 +846,8 @@ function buildOverlay(layer, data) {
     { url: stampDataUrl3, xf: "stampX3", yf: "stampY3", sf: "stampSize3" },
   ].forEach(s => {
     if (!s.url) return;
-    const img = document.createElement("img");
-    img.className = "ov-stamp ov-stamp-readonly";
-    img.src = s.url;
+    // 業者の社判・印は <canvas> に描いて、右クリック・ドラッグ・範囲選択で画像を取り出せないようにする
+    const img = makeStampCanvas(s.url, "ov-stamp ov-stamp-readonly ov-stamp-protected");
     img.style.left   = mm(Number(data[s.xf]) || 0) + "mm";
     img.style.top    = mm(Number(data[s.yf]) || 0) + "mm";
     img.style.width  = mm(Number(data[s.sf]) || 110) + "mm";
