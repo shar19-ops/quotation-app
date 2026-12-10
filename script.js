@@ -1157,8 +1157,17 @@ function suggestedFileName() {
   const dateStr = (data.vendorQuoteDate || todayIso()).replace(/-/g, "");
   const quoteNo = sanitize(data.vendorQuoteNo);
   const name = sanitize(data.vendorName);
-  const parts = [projectNo, "見積書", dateStr, quoteNo, name].filter(Boolean);
+  // 見積金額(明細の合計)も入れる(電子帳簿保存法の検索要件: 日付・金額・取引先をファイル名で探せるように。
+  // 2026-12-10 ユーザー指定、業者用 v1.1 から)。明細がないときは入れない
+  const amount = items.some(it => !isEmptyItem(it)) ? fileAmountText(items.reduce((s, it) => s + itemAmount(it), 0)) : "";
+  const parts = [projectNo, "見積書", dateStr, amount, quoteNo, name].filter(Boolean);
   return parts.join("_") + QUOTE_EXT;
+}
+
+// ファイル名に入れる金額: カンマなしの数字＋「円」、マイナスは「▲」(例: 1234567円、▲5000円)
+function fileAmountText(v) {
+  const n = Math.trunc(Number(v) || 0);
+  return (n < 0 ? "▲" : "") + Math.abs(n) + "円";
 }
 
 async function saveToFile() {
