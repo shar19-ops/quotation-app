@@ -1087,7 +1087,7 @@ table.a4f-b4 .a4f-kensa .a4f-kv.a4f-date { text-align: right; }
 <body class="employee-app">
 
 <div class="toolbar no-print">
-  <h1>社員用見積書アプリ(雄電社様式) <span class="app-version">v2026.12.10</span></h1>
+  <h1>社員用見積書アプリ(雄電社様式) <span class="app-version">v2026.12.10.2</span></h1>
   <div class="toolbar-buttons">
     <button id="btnOpenFile">ファイルを開く</button>
     <input type="file" id="fileInput" accept=".yquo,.json,application/json" style="display:none">
@@ -1101,7 +1101,7 @@ table.a4f-b4 .a4f-kensa .a4f-kv.a4f-date { text-align: right; }
     <option value="blue" selected>青</option>
     <option value="red">赤</option>
   </select>
-  <p class="hint">「ファイルを開く」で業者から受け取った見積書データ(.yquo、以前の .json も可)を読み込みます。画面にファイルをドラッグ＆ドロップしても開けます。「工事情報」と「業者見積日」は修正できます。それ以外の「業者(自社)情報」と「明細内容」は閲覧のみで編集はできません(印刷・出力は可能です)。「保存」は修正した内容を見積書データ(.yquo)として保存します(ファイル名は「工番_工事名(頭6文字)_業者名_業者見積日」)。「プレビュー」を押すと印刷プレビューが開き、「印刷」はプレビューを開かずにそのまま印刷します(PDFで保存するときも同じファイル名になります)。業者が見積依頼書(本-購買-A0004)を取り込んでいる場合は、「見積依頼書を表示・印刷」で確認・印刷できます。</p>
+  <p class="hint">「ファイルを開く」で業者から受け取った見積書データ(.yquo、以前の .json も可)を読み込みます。画面にファイルをドラッグ＆ドロップしても開けます。「工事情報」と「業者見積日」は修正できます。それ以外の「業者(自社)情報」と「明細内容」は閲覧のみで編集はできません(印刷・出力は可能です)。「保存」は修正した内容を見積書データ(.yquo)として保存します(ファイル名は「工番_工事名(頭6文字)_業者名_業者見積日_見積金額」)。「プレビュー」を押すと印刷プレビューが開き、「印刷」はプレビューを開かずにそのまま印刷します(PDFで保存するときも同じファイル名になります)。業者が見積依頼書(本-購買-A0004)を取り込んでいる場合は、「見積依頼書を表示・印刷」で確認・印刷できます。</p>
   <p class="hint hint-notice">添付ファイルは閲覧、印刷のみで、削除はできません。</p>
   <p class="hint hint-heading">上長へデータで送付する場合</p>
   <p class="hint hint-sub">「📧 メール送信」:印刷プレビューが開き、「印刷実行」でPDFとして保存すると、続けてOutlook(既定のメールソフト)の新規メール画面が開きます。保存したPDFファイルはメールへ手動で添付してください(ブラウザの仕様上、自動添付はできません)。</p>
@@ -2996,14 +2996,22 @@ function todayIso() {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-// ===== 保存・印刷のファイル名: 「工番_工事名(頭6文字)_業者名_業者見積日(yyyymmdd)」(ユーザー指定) =====
+// ===== 保存・印刷のファイル名: 「工番_工事名(頭6文字)_業者名_業者見積日(yyyymmdd)_見積金額」(ユーザー指定) =====
 // 印刷(PDFで保存)のときはページ名をこの名前にする(ブラウザがPDFの名前の候補にする)
+// 見積金額は 2026-12-10 追加(電子帳簿保存法の検索要件: 日付・金額・取引先をファイル名で探せるように)
 function fileBaseName() {
   const clean = (s) => String(s || "").replace(/[\\/:*?"<>|\r\n\t]/g, "").replace(/[\s　]+/g, "");
   const projectName = Array.from(clean(getField("projectName"))).slice(0, 6).join("");
   const date = (getField("vendorQuoteDate") || todayIso()).replace(/-/g, "");
   const parts = [clean(getField("projectNo")), projectName, clean(getField("vendorName")), date].filter(Boolean);
+  if (items.some(it => !isEmptyItem(it))) parts.push(fileAmountText(items.reduce((s, it) => s + itemAmount(it), 0)));
   return parts.join("_") || "見積書";
+}
+
+// ファイル名に入れる金額: カンマなしの数字＋「円」、マイナスは「▲」(例: 1234567円、▲5000円)
+function fileAmountText(v) {
+  const n = Math.trunc(Number(v) || 0);
+  return (n < 0 ? "▲" : "") + Math.abs(n) + "円";
 }
 
 function hasQuoteData() {
