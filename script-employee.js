@@ -1209,14 +1209,22 @@ function todayIso() {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-// ===== 保存・印刷のファイル名: 「工番_工事名(頭6文字)_業者名_業者見積日(yyyymmdd)」(ユーザー指定) =====
+// ===== 保存・印刷のファイル名: 「工番_工事名(頭6文字)_業者名_業者見積日(yyyymmdd)_見積金額」(ユーザー指定) =====
 // 印刷(PDFで保存)のときはページ名をこの名前にする(ブラウザがPDFの名前の候補にする)
+// 見積金額は 2026-12-10 追加(電子帳簿保存法の検索要件: 日付・金額・取引先をファイル名で探せるように)
 function fileBaseName() {
   const clean = (s) => String(s || "").replace(/[\\/:*?"<>|\r\n\t]/g, "").replace(/[\s　]+/g, "");
   const projectName = Array.from(clean(getField("projectName"))).slice(0, 6).join("");
   const date = (getField("vendorQuoteDate") || todayIso()).replace(/-/g, "");
   const parts = [clean(getField("projectNo")), projectName, clean(getField("vendorName")), date].filter(Boolean);
+  if (items.some(it => !isEmptyItem(it))) parts.push(fileAmountText(items.reduce((s, it) => s + itemAmount(it), 0)));
   return parts.join("_") || "見積書";
+}
+
+// ファイル名に入れる金額: カンマなしの数字＋「円」、マイナスは「▲」(例: 1234567円、▲5000円)
+function fileAmountText(v) {
+  const n = Math.trunc(Number(v) || 0);
+  return (n < 0 ? "▲" : "") + Math.abs(n) + "円";
 }
 
 function hasQuoteData() {
