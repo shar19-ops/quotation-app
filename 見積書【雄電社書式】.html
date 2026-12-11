@@ -42,12 +42,12 @@
         <p class="form-hint">CSVヘッダー行: 事業所,工番,工事名,施工場所,工期(開始),工期(終了)。文字コードはUTF-8/Shift_JISどちらも可。日付は yyyy-mm-dd (yyyy/mm/dd も可)。事業所は「本店」等の名称で入力してください。</p>
         <div class="a0004-row">
           <button type="button" id="btnImportA0004">見積依頼書を読込</button>
-          <input type="file" id="a0004Input" accept=".yfmt,.json,application/json" style="display:none">
+          <input type="file" id="a0004Input" accept=".yfmt,.json,application/json" multiple style="display:none">
           <button type="button" id="btnViewA0004" class="btn-secondary">見積依頼書を表示・印刷</button>
           <button type="button" id="btnRemoveA0004" class="btn-secondary">取込を外す</button>
           <span class="a0004-status" id="a0004Status"></span>
         </div>
-        <p class="form-hint">雄電社から受け取った「見積依頼書／注文書付属書」のファイル(.yfmt、以前の .json も可)を読み込むと、工番・工事名・施工場所・工期(見積書工期)が入ります(事業所は選択してください)。見積依頼書はこの見積書と一緒に保存され、「見積依頼書を表示・印刷」で確認・印刷できます。</p>
+        <p class="form-hint">雄電社から受け取った「見積依頼書／注文書付属書」のファイル(.yfmt、以前の .json も可)を読み込むと、工番・工事名・施工場所・工期(見積書工期)が入ります(事業所は選択してください)。見積依頼書が複数あるときは、まとめて選ぶ(またはドロップする)か、1つずつ続けて読み込んでください(工事情報は同じなので、取り込んだ分がすべて保存されます)。見積依頼書はこの見積書と一緒に保存され、「見積依頼書を表示・印刷」で確認・印刷できます。</p>
         <label>事業所(本支店区分)
           <select id="branchType">
             <option value="">選択してください</option>
