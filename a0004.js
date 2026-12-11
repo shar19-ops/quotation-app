@@ -239,10 +239,14 @@
     return h("div", "a4f-footer", brand, h("div", "a4f-ver", `${a.code}　${a.title}　　${SEITEI}制定　　${KAITEI}最終改訂`));
   }
 
-  // 表面・裏面の2枚(.a4f-sheet)を container に入れる
+  // 表面・裏面の2枚(.a4f-sheet)を container に入れる。a は1件か、複数件の配列(2026-12-11 複数取込)
   function render(container, a) {
     container.innerHTML = "";
-    if (!a || !a.values) return;
+    const list = (Array.isArray(a) ? a : [a]).filter((x) => x && x.values);
+    list.forEach((x) => renderOne(container, x));
+  }
+
+  function renderOne(container, a) {
     const kind = a.kind || FORMS[a.form] || 1;
     const front = h("div", "a4f-sheet",
       header(a, "（表面）", true),
@@ -261,7 +265,7 @@
     container.append(front, back);
   }
 
-  // ---- 印刷: A0004 の2枚だけを A4縦で印刷する ----
+  // ---- 印刷: A0004 の表面・裏面だけを A4縦で印刷する(複数件なら全部続けて) ----
   function print(a) {
     const area = document.getElementById("a0004Print");
     render(area, a);

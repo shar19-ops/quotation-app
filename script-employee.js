@@ -67,7 +67,7 @@ function makeStampCanvas(dataUrl, className) {
 }
 
 let attachments = []; // [{name, type, dataUrl}]
-let a0004 = null; // 業者が取り込んだ見積依頼書(本-購買-A0004)。閲覧・印刷のみ
+let a0004List = []; // 業者が取り込んだ見積依頼書(本-購買-A0004)。閲覧・印刷のみ。2026-12-11 から複数件
 
 // 元PDF(150dpiレンダリング基準, px)→mm変換。原寸ページは 1754x1240px = 297x210mm
 const PX2MM = 25.4 / 150;
@@ -635,9 +635,10 @@ function bgSrc(color) {
 // 入力欄の下に警告を出し、日付を変えたときと、プレビュー・メール送信の前に確認する(止めはしない)
 // 2026-11-18 ルール変更(ユーザー指定): 見積依頼書に見積提出期限(A0004 の「見積提出日」)があれば、業者見積日はその日以内。
 // 見積提出期限が空欄(または見積依頼書なし)なら、従来どおり工期(開始)以内(同じ日は可)。
+// 見積依頼書が複数あるときは、いちばん早い見積提出期限を使う(2026-12-11)
 function quoteDeadline() {
-  const d = a0004 && a0004.values ? String(a0004.values.teishutsu || "") : "";
-  return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : "";
+  const ds = a0004List.map(a => String((a.values || {}).teishutsu || "")).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+  return ds[0] || "";
 }
 
 function quoteDateProblem() {
@@ -1167,7 +1168,7 @@ function applyLoadedData(data) {
   stampDataUrl3 = data.stampDataUrl3 || null;
   stampDataUrl4 = data.stampDataUrl4 || null;
   attachments = Array.isArray(data.attachments) ? data.attachments : [];
-  a0004 = data.a0004 && data.a0004.values ? data.a0004 : null;
+  a0004List = a0004ListFromData(data);
   loadedLock = data.lock || null;
   extraPages = Number(data.extraPages) || 0;
   items = Array.isArray(data.items) && data.items.length ? trimTrailingEmptyRows(data.items) : [];
@@ -1180,12 +1181,26 @@ function applyLoadedData(data) {
 }
 
 // ===== 見積依頼書(本-購買-A0004): 業者が見積書に取り込んだものを閲覧・印刷する =====
+// 見積書データから見積依頼書の一覧を取り出す(2026-12-11 複数取込)。
+// 新しいデータは a0004List(配列)。以前のデータは a0004(1件)だけ
+function a0004ListFromData(data) {
+  if (data && Array.isArray(data.a0004List)) return data.a0004List.filter(a => a && a.values);
+  return data && data.a0004 && data.a0004.values ? [data.a0004] : [];
+}
+
+// 見積依頼書の一覧の表示(「本-購買-A0004-1 幹線工事」など)
+function a0004Label(a) {
+  const v = a.values || {};
+  return [a.code, v.taisho].filter(Boolean).join(" ");
+}
+
 function renderA0004Status() {
   const status = document.getElementById("a0004Status");
-  const has = !!(a0004 && a0004.values);
+  const has = a0004List.length > 0;
   status.className = "a0004-status" + (has ? "" : " empty");
+  const first = has ? a0004List[0].values : {};
   status.textContent = has
-    ? `見積依頼書あり: ${a0004.code} ${a0004.values.koban || ""} ${a0004.values.gyosha ? "(" + a0004.values.gyosha + " 殿)" : ""}`
+    ? `見積依頼書あり(${a0004List.length}件): ${first.koban || ""} ${first.gyosha ? "(" + first.gyosha + " 殿)" : ""} ／ ` + a0004List.map(a0004Label).join("、")
     : "見積依頼書は添付されていません";
   document.getElementById("btnViewA0004").disabled = !has;
 }
@@ -1196,8 +1211,8 @@ function closeA0004Modal() {
 }
 
 function openA0004View() {
-  if (!a0004) return;
-  A0004.render(document.getElementById("a0004View"), a0004);
+  if (!a0004List.length) return;
+  A0004.render(document.getElementById("a0004View"), a0004List);
   document.getElementById("a0004Modal").style.display = "flex";
 }
 
@@ -1237,7 +1252,8 @@ async function saveToFile() {
   if (!confirmQuoteDate("保存")) return;
   const data = collectFormData();
   data.items = items;
-  data.a0004 = a0004;
+  data.a0004List = a0004List;
+  data.a0004 = a0004List[0] || null; // 以前のアプリ向けに1件目も残す
   if (loadedLock) data.lock = loadedLock; // 業者のファイルのパスワード(照合用の値)をそのまま残す(業者用 v1.0)
   const json = JSON.stringify(data, null, 2);
   const fileName = fileBaseName() + QUOTE_EXT;
@@ -1405,7 +1421,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("btnViewA0004").addEventListener("click", openA0004View);
   document.getElementById("btnPrintA0004").addEventListener("click", () => {
     closeA0004Modal();
-    A0004.print(a0004);
+    A0004.print(a0004List);
   });
   ["btnCloseA0004", "btnCloseA0004b"].forEach(id => {
     document.getElementById(id).addEventListener("click", closeA0004Modal);
