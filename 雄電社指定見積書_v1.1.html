@@ -1117,12 +1117,12 @@ table.a4f-b4 .a4f-kensa .a4f-kv.a4f-date { text-align: right; }
         <p class="form-hint">CSVヘッダー行: 事業所,工番,工事名,施工場所,工期(開始),工期(終了)。文字コードはUTF-8/Shift_JISどちらも可。日付は yyyy-mm-dd (yyyy/mm/dd も可)。事業所は「本店」等の名称で入力してください。</p>
         <div class="a0004-row">
           <button type="button" id="btnImportA0004">見積依頼書を読込</button>
-          <input type="file" id="a0004Input" accept=".yfmt,.json,application/json" style="display:none">
+          <input type="file" id="a0004Input" accept=".yfmt,.json,application/json" multiple style="display:none">
           <button type="button" id="btnViewA0004" class="btn-secondary">見積依頼書を表示・印刷</button>
           <button type="button" id="btnRemoveA0004" class="btn-secondary">取込を外す</button>
           <span class="a0004-status" id="a0004Status"></span>
         </div>
-        <p class="form-hint">雄電社から受け取った「見積依頼書／注文書付属書」のファイル(.yfmt、以前の .json も可)を読み込むと、工番・工事名・施工場所・工期(見積書工期)が入ります(事業所は選択してください)。見積依頼書はこの見積書と一緒に保存され、「見積依頼書を表示・印刷」で確認・印刷できます。</p>
+        <p class="form-hint">雄電社から受け取った「見積依頼書／注文書付属書」のファイル(.yfmt、以前の .json も可)を読み込むと、工番・工事名・施工場所・工期(見積書工期)が入ります(事業所は選択してください)。見積依頼書が複数あるときは、まとめて選ぶ(またはドロップする)か、1つずつ続けて読み込んでください(工事情報は同じなので、取り込んだ分がすべて保存されます)。見積依頼書はこの見積書と一緒に保存され、「見積依頼書を表示・印刷」で確認・印刷できます。</p>
         <label>事業所(本支店区分)
           <select id="branchType">
             <option value="">選択してください</option>
@@ -1634,10 +1634,14 @@ table.a4f-b4 .a4f-kensa .a4f-kv.a4f-date { text-align: right; }
     return h("div", "a4f-footer", brand, h("div", "a4f-ver", `${a.code}　${a.title}　　${SEITEI}制定　　${KAITEI}最終改訂`));
   }
 
-  // 表面・裏面の2枚(.a4f-sheet)を container に入れる
+  // 表面・裏面の2枚(.a4f-sheet)を container に入れる。a は1件か、複数件の配列(2026-12-11 複数取込)
   function render(container, a) {
     container.innerHTML = "";
-    if (!a || !a.values) return;
+    const list = (Array.isArray(a) ? a : [a]).filter((x) => x && x.values);
+    list.forEach((x) => renderOne(container, x));
+  }
+
+  function renderOne(container, a) {
     const kind = a.kind || FORMS[a.form] || 1;
     const front = h("div", "a4f-sheet",
       header(a, "（表面）", true),
@@ -1656,7 +1660,7 @@ table.a4f-b4 .a4f-kensa .a4f-kv.a4f-date { text-align: right; }
     container.append(front, back);
   }
 
-  // ---- 印刷: A0004 の2枚だけを A4縦で印刷する ----
+  // ---- 印刷: A0004 の表面・裏面だけを A4縦で印刷する(複数件なら全部続けて) ----
   function print(a) {
     const area = document.getElementById("a0004Print");
     render(area, a);
@@ -1702,7 +1706,7 @@ let stampDataUrl3 = null;
 let stampDataUrl4 = null; // 社判
 
 let attachments = []; // [{name, type, dataUrl}]
-let a0004 = null; // 取り込んだ見積依頼書(本-購買-A0004)。自社1社分だけ(a0004.js の extract)
+let a0004List = []; // 取り込んだ見積依頼書(本-購買-A0004)。1件ずつ自社1社分だけ(a0004.js の extract)。2026-12-11 から複数件
 
 // 元PDF(150dpiレンダリング基準, px)→mm変換。原寸ページは 1754x1240px = 297x210mm
 const PX2MM = 25.4 / 150;
@@ -2250,9 +2254,10 @@ function bgSrc(color) {
 // 入力欄の下に警告を出し、日付を変えたときと、プレビュー・保存の前に確認する(止めはしない)
 // 2026-11-18 ルール変更(ユーザー指定): 見積依頼書に見積提出期限(A0004 の「見積提出日」)があれば、業者見積日はその日以内。
 // 見積提出期限が空欄(または見積依頼書なし)なら、従来どおり工期(開始)以内(同じ日は可)。
+// 見積依頼書が複数あるときは、いちばん早い見積提出期限を使う(2026-12-11)
 function quoteDeadline() {
-  const d = a0004 && a0004.values ? String(a0004.values.teishutsu || "") : "";
-  return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : "";
+  const ds = a0004List.map(a => String((a.values || {}).teishutsu || "")).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+  return ds[0] || "";
 }
 
 function quoteDateProblem() {
@@ -2622,7 +2627,8 @@ function collectFormData() {
   data.stampDataUrl3 = stampDataUrl3;
   data.stampDataUrl4 = stampDataUrl4;
   data.attachments   = attachments;
-  data.a0004         = a0004;
+  data.a0004List     = a0004List;
+  data.a0004         = a0004List[0] || null; // 以前のアプリ向けに1件目も残す
   return data;
 }
 
@@ -2902,7 +2908,7 @@ function applyLoadedData(data) {
   stampDataUrl3 = data.stampDataUrl3 || null;
   stampDataUrl4 = data.stampDataUrl4 || null;
   attachments = Array.isArray(data.attachments) ? data.attachments : [];
-  a0004 = data.a0004 && data.a0004.values ? data.a0004 : null;
+  a0004List = a0004ListFromData(data);
   extraPages = Number(data.extraPages) || 0;
   items = Array.isArray(data.items) && data.items.length ? trimTrailingEmptyRows(data.items) : [];
   restoreOrientation(data);
@@ -3103,7 +3109,7 @@ function setupFileDrop() {
     const files = Array.from(e.dataTransfer.files || []);
     if (!files.length) return;
     if (files.length > 1) {
-      alert("ドロップできるのは見積書データ1つだけです。");
+      importA0004Files(files, "ドロップできるのは見積書データ1つだけです(見積依頼書は複数まとめてドロップできます)。");
       return;
     }
     loadQuoteFile(files[0]);
@@ -3149,7 +3155,7 @@ function loadDraft() {
   stampDataUrl3 = data.stampDataUrl3 || null;
   stampDataUrl4 = data.stampDataUrl4 || null;
   attachments = Array.isArray(data.attachments) ? data.attachments : [];
-  a0004 = data.a0004 && data.a0004.values ? data.a0004 : null;
+  a0004List = a0004ListFromData(data);
   extraPages = Number(data.extraPages) || 0;
   items = Array.isArray(data.items) && data.items.length ? trimTrailingEmptyRows(data.items) : [];
   restoreOrientation(data);
@@ -3255,7 +3261,7 @@ function newQuotation() {
   stampDataUrl4 = keptStampDataUrl4;
 
   attachments = [];
-  a0004 = null;
+  a0004List = [];
   extraPages = 0;
   items = Array.from({ length: layout().rows }, emptyItem);
   renderItemsInput();
@@ -3439,13 +3445,27 @@ function downloadCsvTemplate() {
 // Y-Format で保存したJSONから工番・工事名(工事名称)・施工場所を取り込み、見積依頼書は見積書データに一緒に保存する。
 // 事業所は見積依頼書に無いので取り込まない(業者が選ぶ)。
 
+// 見積書データから見積依頼書の一覧を取り出す(2026-12-11 複数取込)。
+// 新しいデータは a0004List(配列)。以前のデータは a0004(1件)だけ
+function a0004ListFromData(data) {
+  if (data && Array.isArray(data.a0004List)) return data.a0004List.filter(a => a && a.values);
+  return data && data.a0004 && data.a0004.values ? [data.a0004] : [];
+}
+
+// 見積依頼書の一覧の表示(「本-購買-A0004-1 幹線工事」など)
+function a0004Label(a) {
+  const v = a.values || {};
+  return [a.code, v.taisho].filter(Boolean).join(" ");
+}
+
 function renderA0004Status() {
   const status = document.getElementById("a0004Status");
   if (!status) return;
-  const has = !!(a0004 && a0004.values);
+  const has = a0004List.length > 0;
   status.className = "a0004-status" + (has ? "" : " empty");
+  const first = has ? a0004List[0].values : {};
   status.textContent = has
-    ? `取込済み: ${a0004.code} ${a0004.values.koban || ""} ${a0004.values.gyosha ? "(" + a0004.values.gyosha + " 殿)" : ""}`
+    ? `取込済み(${a0004List.length}件): ${first.koban || ""} ${first.gyosha ? "(" + first.gyosha + " 殿)" : ""} ／ ` + a0004List.map(a0004Label).join("、")
     : "見積依頼書は取り込まれていません";
   document.getElementById("btnViewA0004").disabled = !has;
   const removeBtn = document.getElementById("btnRemoveA0004");
@@ -3453,6 +3473,7 @@ function renderA0004Status() {
 }
 
 function closeA0004Modals() {
+  if (a0004VendorResolve) { const done = a0004VendorResolve; a0004VendorResolve = null; done(false); }
   ["a0004Modal", "a0004VendorModal"].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.style.display = "none";
@@ -3466,18 +3487,28 @@ function normalizeCompanyName(s) {
   return String(s || "").replace(/[\s　]/g, "").replace(/株式会社|有限会社|合同会社|\(株\)|（株）|\(有\)|（有）|㈱|㈲|殿|御中/g, "");
 }
 
-function onA0004FileText(text, fileName) {
+// 見積依頼書を1つ取り込む。取り込めたら true(業者を選ぶ画面を閉じたときなどは false)。
+// quiet: true なら「取り込みました」の案内を出さない(まとめて取り込むとき、最後に1回だけ出す)
+let a0004VendorResolve = null;
+function onA0004FileText(text, fileName, quiet) {
   let parsed;
   try {
     parsed = A0004.parse(text);
   } catch (err) {
-    alert(err.message);
-    return;
+    alert((fileName ? "「" + fileName + "」: " : "") + err.message);
+    return Promise.resolve(false);
   }
   if (parsed.vendors.length === 1) {
-    applyA0004(parsed, 1, fileName);
-    return;
+    return Promise.resolve(applyA0004(parsed, 1, fileName, quiet));
   }
+  return new Promise((resolve) => {
+    a0004VendorResolve = resolve;
+    showA0004VendorChoice(parsed, fileName, quiet);
+  });
+}
+
+// 1つのファイルに複数業者の分が入っているときに、自社の分を選ぶ
+function showA0004VendorChoice(parsed, fileName, quiet) {
   const own = normalizeCompanyName(getField("vendorName"));
   const list = document.getElementById("a0004VendorList");
   list.innerHTML = "";
@@ -3492,7 +3523,10 @@ function onA0004FileText(text, fileName) {
     btn.textContent = "この業者で取込";
     btn.addEventListener("click", () => {
       document.getElementById("a0004VendorModal").style.display = "none";
-      applyA0004(parsed, vd.n, fileName);
+      const ok = applyA0004(parsed, vd.n, fileName, quiet);
+      const done = a0004VendorResolve;
+      a0004VendorResolve = null;
+      if (done) done(ok);
     });
     li.append(name, btn);
     list.appendChild(li);
@@ -3500,10 +3534,19 @@ function onA0004FileText(text, fileName) {
   document.getElementById("a0004VendorModal").style.display = "flex";
 }
 
-function applyA0004(parsed, n, fileName) {
+// 見積依頼書を一覧に追加する(2026-12-11 から複数件。同じ業者に見積･工事対象ごとの見積依頼書が届くため)。
+// 工事情報は同じなので、取り込むたびに入れる(入力済みと違うときだけ確認)
+function applyA0004(parsed, n, fileName, quiet) {
   const next = A0004.extract(parsed, n, fileName);
   const v = next.values;
-  if (a0004 && !confirm("取り込み済みの見積依頼書を、このファイルの内容に置き換えますか?")) return;
+  const sameDoc = a0004List.find(a => a.form === next.form && JSON.stringify(a.values) === JSON.stringify(v));
+  if (sameDoc) {
+    alert("「" + (fileName || a0004Label(next)) + "」は、同じ見積依頼書がすでに取り込まれています。");
+    return false;
+  }
+  const otherKoban = a0004List.find(a => (a.values || {}).koban && v.koban && a.values.koban !== v.koban);
+  if (otherKoban && !confirm("工番が違う見積依頼書です。\n\n取込済み: " + otherKoban.values.koban + "\nこのファイル: " + v.koban +
+    "\n\n追加しますか?(1つの見積書には、同じ工事の見積依頼書をまとめます)")) return false;
   // 工事情報: 入力済みで違う値のときは確認してから上書き
   // 工期は見積依頼書の「見積書工期」を取り込む(工事命令書工期は使わない。ユーザー指定)
   const isoDate = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(String(s || "")) ? String(s) : "");
@@ -3520,25 +3563,53 @@ function applyA0004(parsed, n, fileName) {
     if (!val) return;
     if (!getField(id) || overwrite) setField(id, String(val));
   });
-  a0004 = next;
+  a0004List.push(next);
   renderA0004Status();
   renderPreview();
   saveDraft();
+  if (!quiet) alertA0004Imported(1);
+  return true;
+}
+
+function alertA0004Imported(count) {
   const notes = [];
   if (!getField("branchType")) notes.push("事業所は見積依頼書に無いため、選択してください。");
-  alert("見積依頼書を取り込みました。" + (notes.length ? "\n" + notes.join("\n") : ""));
+  alert(`見積依頼書を${count > 1 ? count + "件" : ""}取り込みました(取込済み ${a0004List.length}件)。` + (notes.length ? "\n" + notes.join("\n") : ""));
+}
+
+// 見積依頼書のファイルをまとめて取り込む(「見積依頼書を読込」で複数選んだとき・複数ドロップしたとき)
+// notA0004Message: 見積依頼書でないファイルが混じっていたときの案内(何も取り込まない)
+async function importA0004Files(files, notA0004Message) {
+  const entries = [];
+  for (const file of files) {
+    let text = "", doc = null;
+    try {
+      text = await file.text();
+      doc = JSON.parse(text);
+    } catch (err) { /* 下で案内 */ }
+    if (!isA0004Doc(doc)) {
+      alert(notA0004Message || ("「" + file.name + "」は見積依頼書(本-購買-A0004)のファイルではありません。何も取り込んでいません。"));
+      return;
+    }
+    entries.push({ text, name: file.name });
+  }
+  let count = 0;
+  for (const en of entries) {
+    if (await onA0004FileText(en.text, en.name, entries.length > 1)) count++;
+  }
+  if (entries.length > 1 && count) alertA0004Imported(count);
 }
 
 function openA0004View() {
-  if (!a0004) return;
-  A0004.render(document.getElementById("a0004View"), a0004);
+  if (!a0004List.length) return;
+  A0004.render(document.getElementById("a0004View"), a0004List);
   document.getElementById("a0004Modal").style.display = "flex";
 }
 
 function removeA0004() {
-  if (!a0004) return;
-  if (!confirm("取り込んだ見積依頼書を外しますか?(工番・工事名・施工場所の入力はそのまま残ります)")) return;
-  a0004 = null;
+  if (!a0004List.length) return;
+  if (!confirm(`取り込んだ見積依頼書(${a0004List.length}件)をすべて外しますか?(工番・工事名・施工場所・工期の入力はそのまま残ります)`)) return;
+  a0004List = [];
   renderA0004Status();
   renderQuoteDateWarning(); // 見積提出期限のチェックが外れるので表示し直す
   saveDraft();
@@ -3617,16 +3688,16 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("a0004Input").click();
   });
   document.getElementById("a0004Input").addEventListener("change", async (e) => {
-    const file = e.target.files[0];
+    const files = Array.from(e.target.files || []);
     e.target.value = "";
-    if (!file) return;
-    onA0004FileText(await file.text(), file.name);
+    if (!files.length) return;
+    await importA0004Files(files);
   });
   document.getElementById("btnViewA0004").addEventListener("click", openA0004View);
   document.getElementById("btnRemoveA0004").addEventListener("click", removeA0004);
   document.getElementById("btnPrintA0004").addEventListener("click", () => {
     closeA0004Modals();
-    A0004.print(a0004);
+    A0004.print(a0004List);
   });
   ["btnCloseA0004", "btnCloseA0004b", "btnCloseA0004Vendor"].forEach(id => {
     document.getElementById(id).addEventListener("click", closeA0004Modals);
