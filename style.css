@@ -252,7 +252,7 @@ legend {
 .items-input-table .col-price { width: 13%; }
 .items-input-table .col-amount { width: 14%; }
 .items-input-table .col-remarks { width: 17%; }
-.items-input-table th.num { text-align: right; }
+/* 見出しはすべて左寄せ(入力欄の右寄せ・左寄せには合わせない。2026-12-11 ユーザー指定) */
 .items-input-table .col-qty input,
 .items-input-table .col-price input { text-align: right; }
 
