@@ -266,7 +266,12 @@
   }
 
   // ---- 印刷: A0004 の表面・裏面だけを A4縦で印刷する(複数件なら全部続けて) ----
+  // 印刷画面を開く前に「両面印刷」を選ぶよう案内する(2026-12-11 ユーザー指定)。
+  // 両面・片面はブラウザからは切り替えられないので、印刷画面で選んでもらう。1件が必ず表面・裏面の2ページなので、両面なら1件1枚になる
   function print(a) {
+    const count = (Array.isArray(a) ? a : [a]).filter((x) => x && x.values).length;
+    if (!count) return;
+    if (!confirm(`見積依頼書(${count}件)を印刷します。\n\n印刷画面の「両面印刷」(長辺とじ)を選んでください。見積依頼書1件が、表面・裏面の1枚になります。\n(Edge では印刷画面の「その他の設定」→「両面印刷」。両面に対応していないプリンターでは選べません)\n\nこのまま印刷画面を開きますか?`)) return;
     const area = document.getElementById("a0004Print");
     render(area, a);
     let style = document.getElementById("a0004PageStyle");
