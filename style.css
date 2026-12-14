@@ -691,6 +691,13 @@ legend {
   display: flex;
   gap: 10px;
   justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.preview-modal-note {
+  font-size: 12px;
+  color: #444;
 }
 
 .preview-modal-footer button {
