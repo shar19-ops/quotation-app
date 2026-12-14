@@ -1016,14 +1016,19 @@ function collectFormData() {
 
 function buildAttachmentPages(container) {
   container.querySelectorAll(".attachment-page").forEach(el => el.remove());
-  attachments.forEach(att => {
-    if (!att.type.startsWith("image/")) return; // PDF は印刷対象外
+  const addPage = (src) => {
     const page = document.createElement("div");
     page.className = "quote-page attachment-page";
     const img = document.createElement("img");
-    img.src = att.dataUrl;
+    img.src = src;
     page.appendChild(img);
     container.appendChild(page);
+  };
+  attachments.forEach(att => {
+    if (att.type.startsWith("image/")) addPage(att.dataUrl);
+    // PDF は業者用アプリが添付のときに作ったページ画像(att.pages)を使う(2026-12-14 ユーザー指摘で対応)。
+    // ページ画像がない古いデータ・変換失敗のときは印刷に入らない(一覧に「表示」で出力するよう案内)
+    else if (Array.isArray(att.pages)) att.pages.forEach(addPage);
   });
 }
 
@@ -1045,10 +1050,12 @@ function renderAttachmentList() {
     const thumb = isImage
       ? `<img class="attachment-thumb" src="${att.dataUrl}" alt="">`
       : `<span style="font-size:20px;flex-shrink:0">📄</span>`;
-    // PDFは見積書本体の印刷(プレビュー)には含まれないため、個別に表示して出力する必要がある旨を明示する
-    const pdfNote = !isImage
-      ? `<span class="attachment-pdf-note">個別に表示して出力してください</span>`
-      : "";
+    // PDFはページ画像があれば印刷(プレビュー)に入る。ない場合は個別に表示して出力するよう明示する
+    const pdfPages = !isImage && Array.isArray(att.pages) ? att.pages.length : 0;
+    const pdfNote = isImage ? ""
+      : pdfPages
+        ? `<span class="attachment-pdf-note attachment-pdf-note-ok">${pdfPages}ページ・印刷に入ります</span>`
+        : `<span class="attachment-pdf-note">個別に表示して出力してください</span>`;
     li.innerHTML = `${thumb}<span class="attachment-name">${att.name}</span>${pdfNote}<button class="btn-view-attachment" data-idx="${idx}">表示</button>`;
     ul.appendChild(li);
   });
