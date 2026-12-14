@@ -1107,7 +1107,7 @@ table.a4f-b4 .a4f-kensa .a4f-kv.a4f-date { text-align: right; }
     <option value="red">赤</option>
   </select>
   <p class="hint">「保存」はブラウザ内に自動保存します。「ファイルに保存」は任意のフォルダにファイルとして保存し(初めて保存するときに、ファイルを守るパスワード〈英数字6文字以上〉を1回だけ決めます。このパソコンに記憶されます)、「ファイルを開く」でそのファイルを読み込めます(画面にファイルをドラッグ＆ドロップしても開けます)。「プレビュー」を押すと印刷プレビューが開きます。</p>
-  <p class="hint hint-notice">雄電社への提出は <b>PDF</b> です。御社書式の見積書(押印済み)を下の「PDFを添付」で付けてから、「プレビュー」→「印刷実行」で印刷先に「PDFに保存」を選んでください。できたPDF(指定見積書の後ろに御社の見積書が付きます)を担当者宛にメールで送ってください。指定見積書への電子印は任意です。見積書データ(「.yquo」ファイル)は御社の控え・作り直し用で、雄電社へは送らないでください。</p>
+  <p class="hint hint-notice">雄電社への提出は <b>PDF</b> です。御社書式の見積書(押印済み)を下の「PDFを添付」で付けてから、「プレビュー」→「印刷実行」で印刷先に「PDFに保存」を選んでください。できたPDF(指定見積書の後ろに御社の見積書が付きます)を担当者宛にメールで送ってください。御社書式の見積書を付ける場合、指定見積書への電子印は任意です。御社書式の見積書がない場合は、指定見積書に社判(電子印)を入れて「PDFに保存」するか、印刷して社印を押印し、スキャンしたPDFを送ってください。見積書データ(「.yquo」ファイル)は御社の控え・作り直し用で、雄電社へは送らないでください。</p>
 </div>
 
 <div class="layout">
@@ -3749,11 +3749,13 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("btnClosePreview").addEventListener("click", closePrintPreview);
   document.getElementById("btnClosePreview2").addEventListener("click", closePrintPreview);
   document.getElementById("btnPrintFromPreview").addEventListener("click", () => {
-    // 2026-12-14 決定: 雄電社へは PDF で提出。電子帳簿保存法の原本は添付する御社書式の見積書(押印済み)なので、
-    // 添付がないまま印刷しようとしたら知らせる(止めはしない)
-    if (attachments.length === 0 && !confirm(
-      "御社書式の見積書(押印済み)が添付されていません。\n\n" +
-      "雄電社へは、御社書式の見積書を「PDFを添付」で付けたうえで、印刷先で「PDFに保存」を選んで作ったPDFを送ってください。\n\n" +
+    // 2026-12-14 決定: 雄電社へは PDF で提出。電子帳簿保存法の原本は添付する御社書式の見積書(押印済み)。
+    // 御社書式がない業者は、指定見積書に社判(電子印)を入れたPDF、または印刷・押印してスキャンしたPDFでもよい。
+    // 添付も社判もないまま印刷しようとしたら知らせる(止めはしない。印刷して押印・スキャンする場合もあるため)
+    if (attachments.length === 0 && !stampDataUrl4 && !confirm(
+      "御社書式の見積書(押印済み)が添付されておらず、指定見積書の社判(電子印)もありません。\n\n" +
+      "・御社書式の見積書がある場合：「PDFを添付」で付けてから、印刷先で「PDFに保存」を選んでください。\n" +
+      "・御社書式の見積書がない場合：社判(電子印)を入れて「PDFに保存」するか、印刷して社印を押印し、スキャンしたPDFを送ってください。\n\n" +
       "このまま印刷しますか?")) return;
     closePrintPreview();
     try { saveDraft(); } catch (err) { console.error(err); } // 保存に失敗しても印刷は続行する

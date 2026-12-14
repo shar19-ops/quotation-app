@@ -2051,11 +2051,13 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("btnClosePreview").addEventListener("click", closePrintPreview);
   document.getElementById("btnClosePreview2").addEventListener("click", closePrintPreview);
   document.getElementById("btnPrintFromPreview").addEventListener("click", () => {
-    // 2026-12-14 決定: 雄電社へは PDF で提出。電子帳簿保存法の原本は添付する御社書式の見積書(押印済み)なので、
-    // 添付がないまま印刷しようとしたら知らせる(止めはしない)
-    if (attachments.length === 0 && !confirm(
-      "御社書式の見積書(押印済み)が添付されていません。\n\n" +
-      "雄電社へは、御社書式の見積書を「PDFを添付」で付けたうえで、印刷先で「PDFに保存」を選んで作ったPDFを送ってください。\n\n" +
+    // 2026-12-14 決定: 雄電社へは PDF で提出。電子帳簿保存法の原本は添付する御社書式の見積書(押印済み)。
+    // 御社書式がない業者は、指定見積書に社判(電子印)を入れたPDF、または印刷・押印してスキャンしたPDFでもよい。
+    // 添付も社判もないまま印刷しようとしたら知らせる(止めはしない。印刷して押印・スキャンする場合もあるため)
+    if (attachments.length === 0 && !stampDataUrl4 && !confirm(
+      "御社書式の見積書(押印済み)が添付されておらず、指定見積書の社判(電子印)もありません。\n\n" +
+      "・御社書式の見積書がある場合：「PDFを添付」で付けてから、印刷先で「PDFに保存」を選んでください。\n" +
+      "・御社書式の見積書がない場合：社判(電子印)を入れて「PDFに保存」するか、印刷して社印を押印し、スキャンしたPDFを送ってください。\n\n" +
       "このまま印刷しますか?")) return;
     closePrintPreview();
     try { saveDraft(); } catch (err) { console.error(err); } // 保存に失敗しても印刷は続行する
