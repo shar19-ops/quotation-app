@@ -2051,8 +2051,18 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("btnClosePreview").addEventListener("click", closePrintPreview);
   document.getElementById("btnClosePreview2").addEventListener("click", closePrintPreview);
   document.getElementById("btnPrintFromPreview").addEventListener("click", () => {
+    // 2026-12-14 決定: 雄電社へは PDF で提出。電子帳簿保存法の原本は添付する御社書式の見積書(押印済み)なので、
+    // 添付がないまま印刷しようとしたら知らせる(止めはしない)
+    if (attachments.length === 0 && !confirm(
+      "御社書式の見積書(押印済み)が添付されていません。\n\n" +
+      "雄電社へは、御社書式の見積書を「PDFを添付」で付けたうえで、印刷先で「PDFに保存」を選んで作ったPDFを送ってください。\n\n" +
+      "このまま印刷しますか?")) return;
     closePrintPreview();
     try { saveDraft(); } catch (err) { console.error(err); } // 保存に失敗しても印刷は続行する
+    // 「PDFに保存」のファイル名を、日付・金額・取引先が入った名前にする(電子帳簿保存法の検索要件。v1.2〜)
+    const oldTitle = document.title;
+    document.title = suggestedFileName().replace(/\.yquo$/i, "");
+    window.addEventListener("afterprint", () => { document.title = oldTitle; }, { once: true });
     window.print();
   });
 
