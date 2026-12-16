@@ -541,14 +541,14 @@
 
     <section id="overview">
       <h2><span class="num">01</span>アプリの概要</h2>
-      <p class="lede">雄電社指定見積書は、<strong>雄電社のホームページ</strong>からダウンロードして使います。ダウンロードしたファイル <code>雄電社指定見積書_v1.3.html</code> をブラウザ(Google Chrome または Microsoft Edge)で開くだけで使えます。インストールは不要で、入力した内容がインターネットへ送信されることはありません。すべての処理は開いているブラウザの中で完結します。</p>
+      <p class="lede">雄電社指定見積書は、<strong>雄電社のホームページ</strong>からダウンロードして使います。ダウンロードしたファイル <code>雄電社指定見積書_v1.4.html</code> をブラウザ(Google Chrome または Microsoft Edge)で開くだけで使えます。インストールは不要で、入力した内容がインターネットへ送信されることはありません。すべての処理は開いているブラウザの中で完結します。</p>
       <ol class="kbd-list">
         <li>雄電社のホームページから <code>【配布用】雄電社指定見積書.zip</code>(アプリ・操作マニュアル・ご利用の流れのセット)をダウンロードします。</li>
         <li>ダウンロードした zip ファイルを右クリックし、<span class="op">「すべて展開」</span>を選びます。<strong>zip の中のまま開かず、必ず展開してから</strong>使ってください。</li>
-        <li>展開したフォルダの中の <code>雄電社指定見積書_v1.3.html</code> をダブルクリックして開きます(開かないときは、右クリック→「プログラムから開く」で Google Chrome または Microsoft Edge を選びます)。次から使いやすいよう、デスクトップなどにショートカットを作っておくと便利です。</li>
+        <li>展開したフォルダの中の <code>雄電社指定見積書_v1.4.html</code> をダブルクリックして開きます(開かないときは、右クリック→「プログラムから開く」で Google Chrome または Microsoft Edge を選びます)。次から使いやすいよう、デスクトップなどにショートカットを作っておくと便利です。</li>
       </ol>
       <div class="note">
-        <strong>新しい版が出たときは、ホームページからダウンロードし直してください。</strong> 使っている版は、アプリの画面の左上(アプリ名の右)に表示されています(例: v1.3)。入力中の内容は「ファイルに保存」で保存しておけば、新しい版の「ファイルを開く」でそのまま開けます。
+        <strong>新しい版が出たときは、ホームページからダウンロードし直してください。</strong> 使っている版は、アプリの画面の左上(アプリ名の右)に表示されています(例: v1.4)。入力中の内容は「ファイルに保存」で保存しておけば、新しい版の「ファイルを開く」でそのまま開けます。
       </div>
       <p class="lede">作成した見積書は、<strong>PDF</strong>にして雄電社へ送付します。御社書式の見積書(押印済み)を添付してから「PDFに保存」すると、指定見積書の後ろに御社の見積書が付いた1つのPDFになります(<a href="#send">11章</a>)。見積書データ(拡張子 <code>.yquo</code>)は御社の控え・作り直し用で、雄電社へは送りません。</p>
       <div class="note">
@@ -562,12 +562,13 @@
 
       <div class="mockup">
         <div class="mockup-toolbar">
-          <div class="m-title">雄電社指定見積書 v1.3</div>
+          <div class="m-title">雄電社指定見積書 v1.4</div>
           <span class="m-btn alt">新規作成</span>
           <span class="m-btn primary">保存</span>
           <span class="m-btn primary">ファイルに保存</span>
           <span class="m-btn primary">ファイルを開く</span>
           <span class="m-btn primary">プレビュー</span>
+          <span class="m-btn" style="background:#059669;font-weight:bold;">提出</span>
         </div>
         <div class="mockup-grid">
           <div class="m-field">
@@ -653,7 +654,7 @@
           <div class="flow-num">8</div>
           <div class="flow-body">
             <h3>PDFに保存して雄電社へ送付する</h3>
-            <p>プレビューの<span class="op">「印刷実行」</span>で印刷画面を開き、送信先で<span class="op">「PDFに保存」</span>を選んでPDFを作ります。そのPDFをメールに添付して、雄電社の担当者へ送付します(<a href="#send">11章</a>)。控えとして<span class="op">「ファイルに保存」</span>(.yquo)もしておくと、あとで作り直せます。</p>
+            <p><span class="op">「提出」</span>(またはプレビューの<span class="op">「印刷実行」</span>)で印刷画面を開き、送信先で<span class="op">「PDFに保存」</span>を選んでPDFを作ります。そのPDFをメールに添付して、雄電社の担当者へ送付します(<a href="#send">11章</a>)。控えとして<span class="op">「ファイルに保存」</span>(.yquo)もしておくと、あとで作り直せます。</p>
           </div>
         </div>
       </div>
@@ -715,7 +716,7 @@
       </div>
 
       <div class="note caution">
-        <strong>業者見積日は見積提出期限以内にしてください。</strong> 業者見積日は、見積依頼書の<strong>見積提出期限(見積提出日)以内</strong>。見積提出期限が空欄のとき(見積依頼書がないときも)は<strong>工期(開始)前</strong>(同じ日は可)です。これを過ぎていると、業者見積日の下に赤い警告が表示され、欄が赤枠になります。そのまま「プレビュー」「ファイルに保存」「社内回送用に保存」を押すと確認が出ます。業者見積日を見直してください。
+        <strong>業者見積日は見積提出期限以内にしてください。</strong> 業者見積日は、見積依頼書の<strong>見積提出期限(見積提出日)以内</strong>。見積提出期限が空欄のとき(見積依頼書がないときも)は<strong>工期(開始)前</strong>(同じ日は可)です。これを過ぎていると、業者見積日の下に赤い警告が表示され、欄が赤枠になります。そのまま「プレビュー」「提出」「ファイルに保存」を押すと確認が出ます。業者見積日を見直してください。
       </div>
 
       <div class="table-wrap">
@@ -822,7 +823,7 @@
 
     <section id="print">
       <h2><span class="num">09</span>プレビュー・印刷</h2>
-      <p class="lede"><span class="op">「プレビュー」</span>を押すと印刷イメージが表示されます。<span class="op">「印刷実行」</span>でブラウザの印刷画面が開きます。</p>
+      <p class="lede"><span class="op">「プレビュー」</span>を押すと印刷イメージが表示されます。<span class="op">「印刷実行」</span>でブラウザの印刷画面が開きます。ツールバーの<span class="op">「提出」</span>を押すと、プレビューを開かずにすぐ印刷画面が開きます(雄電社へ送るPDFを作るときに使います)。</p>
       <ul class="kbd-list">
         <li>見積書は<strong>2部(青・赤)</strong>印刷されます。1部目(青)の全ページ → 2部目(赤)の全ページ → 添付ファイル、の順です。</li>
         <li>用紙はA4縦です。印刷画面の用紙サイズはA4、倍率は100%(実際のサイズ)にしてください。</li>
@@ -859,7 +860,7 @@
       <p class="lede">雄電社へは<strong>PDF</strong>で送付します。アプリからの自動送信機能はないため、メールで送ってください。見積書データ(.yquo)は送らないでください。</p>
       <ol class="kbd-list">
         <li><strong>押印済みの御社書式の見積書(PDF)</strong>を<span class="op">「PDFを添付」</span>で添付します(<a href="#attachments">08章</a>)。</li>
-        <li><span class="op">「プレビュー」</span>→<span class="op">「印刷実行」</span>で印刷画面を開き、送信先で<span class="op">「PDFに保存」</span>を選んで保存します。指定見積書(青・赤)の後ろに御社の見積書が付いた1つのPDFになります。</li>
+        <li>ツールバーの<span class="op">「提出」</span>を押して印刷画面を開き、送信先で<span class="op">「PDFに保存」</span>を選んで保存します(<span class="op">「プレビュー」</span>→<span class="op">「印刷実行」</span>でも同じです)。指定見積書(青・赤)の後ろに御社の見積書が付いた1つのPDFになります。</li>
         <li>印刷画面を閉じると「見積書の送り方」が表示されます。基本情報で<strong>事業所(本支店区分)</strong>を選んでいれば、CC に入る見積書専用メールアドレスが大きく表示され、<span class="op">「コピー」</span>でコピーできます。</li>
         <li>雄電社の見積作成依頼メールに<strong>「全員に返信」</strong>で、そのPDFを添付して送ります。<strong>宛先は雄電社の担当者、CC は工事を担当する本支店の見積書専用メールアドレス</strong>です(「全員に返信」にすると、そのまま入ります。CC に入っていないときは、下の表のアドレスを入れてください)。</li>
       </ol>
@@ -931,7 +932,7 @@
     </section>
 
     <footer>
-      雄電社指定見積書(業者用)操作マニュアル　2026年12月版(v1.3)
+      雄電社指定見積書(業者用)操作マニュアル　2026年12月版(v1.4)
     </footer>
   </main>
 </div>
