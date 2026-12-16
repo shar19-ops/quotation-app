@@ -45,6 +45,14 @@ body {
   background: #1d4ed8;
 }
 
+#btnSubmit {
+  background: #059669 !important;
+  font-weight: bold;
+}
+#btnSubmit:hover {
+  background: #047857 !important;
+}
+
 #btnNew {
   background: #6b7280 !important;
 }
