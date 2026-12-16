@@ -1650,6 +1650,53 @@ function normalizeDate(raw) {
   return "";
 }
 
+// 見積書専用メールアドレス(2026-12-16 決定)。見積書は雄電社の担当者(見積依頼をした人)へ「全員に返信」で送り、
+// CC に工事を担当する本支店の見積書専用アドレスが入る(請求書の SEIKYU_MAIL とは逆で、ここは CC)。キーは事業所(branchType)の支店名
+const MITSUMORI_MAIL = [
+  ["本店", "honten_mitsumori@yudensha.co.jp"],
+  ["横浜支店", "yokohama_mitsumori@yudensha.co.jp"],
+  ["北関東支店", "kitakanto_mitsumori@yudensha.co.jp"],
+  ["東関東支店", "higashikanto_mitsumori@yudensha.co.jp"],
+  ["大阪支店", "osaka_mitsumori@yudensha.co.jp"],
+  ["仙台支店", "sendai_mitsumori@yudensha.co.jp"],
+  ["名古屋支店", "nagoya_mitsumori@yudensha.co.jp"]
+];
+
+// 印刷のあとの送り方。事業所を選んでいればその本支店の見積書専用アドレスを大きく出し、コピーできるようにする。
+// 宛先は見積依頼をした担当者なので、メールは業者が見積依頼メールに「全員に返信」で作る(アプリからは開かない)
+function showQuoteSendDialog() {
+  const branch = (getField("branchType") || "").split("|")[0];
+  const hit = MITSUMORI_MAIL.find(([name]) => name === branch);
+  const dlg = document.createElement("dialog");
+  dlg.className = "send-dialog";
+  const rows = MITSUMORI_MAIL.map(([name, addr]) =>
+    `<tr${hit && hit[0] === name ? ' class="hit"' : ""}><th>${name}</th><td><code>${addr}</code></td>` +
+    `<td><button type="button" data-addr="${addr}">コピー</button></td></tr>`).join("");
+  dlg.innerHTML =
+    `<h3>見積書の送り方</h3>` +
+    `<p>「PDFに保存」で保存したPDF(押印済みの御社書式の見積書が付いたもの)を、雄電社の見積依頼メールに<strong>「全員に返信」</strong>で添付して送ってください。</p>` +
+    `<p><strong>宛先は見積依頼をした雄電社の担当者、CC は工事を担当する本支店の見積書専用メールアドレス</strong>です。「全員に返信」にすると CC に入ります。入っていないときは下のアドレスを CC に入れてください。</p>` +
+    `<p class="send-note">印刷して押印・スキャンする場合は、できたPDFを同じように送ってください。見積書データ(.yquo)は御社の控え・作り直し用です。雄電社へは送らないでください。</p>` +
+    (hit
+      ? `<p class="send-to">CC(${hit[0]}):<code>${hit[1]}</code> <button type="button" data-addr="${hit[1]}">コピー</button></p>`
+      : `<p class="send-warn">事業所(本支店区分)が選ばれていません。見積依頼書の事業所を確かめて、下の表から CC のアドレスを選んでください。</p>`) +
+    `<details${hit ? "" : " open"}><summary>見積書専用メールアドレス(全本支店)</summary><table>${rows}</table></details>` +
+    `<p class="send-copied" aria-live="polite"></p>` +
+    `<div class="send-actions"><button type="button" class="send-close">閉じる</button></div>`;
+  dlg.addEventListener("click", async e => {
+    const addr = e.target.dataset && e.target.dataset.addr;
+    if (addr) {
+      try { await navigator.clipboard.writeText(addr); dlg.querySelector(".send-copied").textContent = `${addr} をコピーしました。`; }
+      catch { dlg.querySelector(".send-copied").textContent = "コピーできませんでした。アドレスを選んでコピーしてください。"; }
+    }
+    if (e.target.classList.contains("send-close")) dlg.close();
+  });
+  dlg.addEventListener("close", () => dlg.remove());
+  document.body.appendChild(dlg);
+  dlg.showModal();
+  return hit;
+}
+
 function matchBranchType(raw) {
   const s = (raw || "").trim();
   if (!s) return "";
@@ -2066,6 +2113,8 @@ document.addEventListener("DOMContentLoaded", () => {
     document.title = suggestedFileName().replace(/\.yquo$/i, "");
     window.addEventListener("afterprint", () => { document.title = oldTitle; }, { once: true });
     window.print();
+    // 印刷(PDFに保存)のあと、送り方と見積書専用メールアドレスを出す(v1.3〜)
+    showQuoteSendDialog();
   });
 
   document.getElementById("notes").addEventListener("input", (e) => {
