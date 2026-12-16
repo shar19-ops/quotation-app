@@ -1152,18 +1152,31 @@ function closePrintPreview() {
   document.getElementById("previewModal").style.display = "none";
 }
 
-function suggestedFileName() {
+// 見積金額(明細の合計)。明細がないときは null
+function quoteTotal() {
+  return items.some(it => !isEmptyItem(it)) ? items.reduce((s, it) => s + itemAmount(it), 0) : null;
+}
+
+// ファイル名(拡張子なし)。v1.5〜 請求書アプリに合わせて「見積書_社名_工番_日付_見積金額_業者見積番号」(2026-12-16 ユーザー指定)。
+// 以前は「工番_見積書_日付_見積金額_業者見積番号_社名」。.yquo と「PDFに保存」の両方に使う。
+// 見積金額も入れる(電子帳簿保存法の検索要件: 日付・金額・取引先をファイル名で探せるように。2026-12-10 ユーザー指定、業者用 v1.1 から)。
+// 明細がないときは金額を入れない。請求書と同じく空白は取り除く
+function baseFileName() {
   const data = collectFormData();
-  const sanitize = (s) => (s || "").replace(/[\\/:*?"<>|]/g, "").trim();
-  const projectNo = sanitize(data.projectNo);
-  const dateStr = (data.vendorQuoteDate || todayIso()).replace(/-/g, "");
-  const quoteNo = sanitize(data.vendorQuoteNo);
-  const name = sanitize(data.vendorName);
-  // 見積金額(明細の合計)も入れる(電子帳簿保存法の検索要件: 日付・金額・取引先をファイル名で探せるように。
-  // 2026-12-10 ユーザー指定、業者用 v1.1 から)。明細がないときは入れない
-  const amount = items.some(it => !isEmptyItem(it)) ? fileAmountText(items.reduce((s, it) => s + itemAmount(it), 0)) : "";
-  const parts = [projectNo, "見積書", dateStr, amount, quoteNo, name].filter(Boolean);
-  return parts.join("_") + QUOTE_EXT;
+  const clean = (s) => String(s || "").replace(/[\\/:*?"<>|\s]/g, "");
+  const total = quoteTotal();
+  const parts = [
+    clean(data.vendorName),
+    clean(data.projectNo),
+    (data.vendorQuoteDate || todayIso()).replace(/-/g, ""),
+    total === null ? "" : fileAmountText(total),
+    clean(data.vendorQuoteNo)
+  ].filter(Boolean);
+  return ["見積書", ...parts].join("_");
+}
+
+function suggestedFileName() {
+  return baseFileName() + QUOTE_EXT;
 }
 
 // ファイル名に入れる金額: カンマなしの数字＋「円」、マイナスは「▲」(例: 1234567円、▲5000円)
@@ -1662,23 +1675,27 @@ const MITSUMORI_MAIL = [
   ["名古屋支店", "nagoya_mitsumori@yudensha.co.jp"]
 ];
 
-// 印刷のあとの送り方。事業所を選んでいればその本支店の見積書専用アドレスを大きく出し、コピーできるようにする。
-// 宛先は見積依頼をした担当者なので、メールは業者が見積依頼メールに「全員に返信」で作る(アプリからは開かない)
-function showQuoteSendDialog() {
+// 印刷のあとの送り方。事業所を選んでいればその本支店の見積書専用アドレスを大きく出し、コピー・メール作成できるようにする。
+// v1.5〜 請求書アプリに合わせて、メールソフト(Outlook など既定のメールアプリ)で新規メールを開く(2026-12-16 ユーザー指定)。
+// 宛先は見積依頼をした担当者(アプリでは分からないので業者が入れる)、CC は見積書専用メールアドレス
+function showQuoteSendDialog(mailOpened) {
   const branch = (getField("branchType") || "").split("|")[0];
   const hit = MITSUMORI_MAIL.find(([name]) => name === branch);
+  const hitIndex = hit ? MITSUMORI_MAIL.indexOf(hit) : -1;
   const dlg = document.createElement("dialog");
   dlg.className = "send-dialog";
-  const rows = MITSUMORI_MAIL.map(([name, addr]) =>
+  const rows = MITSUMORI_MAIL.map(([name, addr], i) =>
     `<tr${hit && hit[0] === name ? ' class="hit"' : ""}><th>${name}</th><td><code>${addr}</code></td>` +
-    `<td><button type="button" data-addr="${addr}">コピー</button></td></tr>`).join("");
+    `<td><button type="button" data-addr="${addr}">コピー</button> <button type="button" data-mail="${i}">メール</button></td></tr>`).join("");
   dlg.innerHTML =
     `<h3>見積書の送り方</h3>` +
-    `<p>「PDFに保存」で保存したPDF(押印済みの御社書式の見積書が付いたもの)を、雄電社の見積依頼メールに<strong>「全員に返信」</strong>で添付して送ってください。</p>` +
-    `<p><strong>宛先は見積依頼をした雄電社の担当者、CC は工事を担当する本支店の見積書専用メールアドレス</strong>です。「全員に返信」にすると CC に入ります。入っていないときは下のアドレスを CC に入れてください。</p>` +
-    `<p class="send-note">印刷して押印・スキャンする場合は、できたPDFを同じように送ってください。見積書データ(.yquo)は御社の控え・作り直し用です。雄電社へは送らないでください。</p>` +
+    (mailOpened
+      ? `<p>メールソフトで新規メールが開きます(CC・件名・本文は入っています)。<strong>宛先に見積依頼をした雄電社の担当者のメールアドレスを入れ、「PDFに保存」で保存したPDFを添付して</strong>送ってください。</p>`
+      : `<p>「PDFに保存」で保存したPDF(押印済みの御社書式の見積書が付いたもの)ができたら「メールを作成」を押し、<strong>宛先に見積依頼をした雄電社の担当者のメールアドレスを入れ、そのPDFを添付して</strong>送ってください。印刷して押印・スキャンする場合は、スキャンしたPDFを添付してください。</p>`) +
+    `<p><strong>宛先は見積依頼をした雄電社の担当者、CC は工事を担当する本支店の見積書専用メールアドレス</strong>です。見積依頼メールに「全員に返信」で送ってもかまいません(CC にこのアドレスが入っていることを確かめてください)。</p>` +
+    `<p class="send-note">メールが開かないときは、アドレスをコピーして送ってください。見積書データ(.yquo)は御社の控え・作り直し用です。雄電社へは送らないでください。</p>` +
     (hit
-      ? `<p class="send-to">CC(${hit[0]}):<code>${hit[1]}</code> <button type="button" data-addr="${hit[1]}">コピー</button></p>`
+      ? `<p class="send-to">CC(${hit[0]}):<code>${hit[1]}</code> <button type="button" data-addr="${hit[1]}">コピー</button> <button type="button" class="send-mail" data-mail="${hitIndex}">メールを作成</button></p>`
       : `<p class="send-warn">事業所(本支店区分)が選ばれていません。見積依頼書の事業所を確かめて、下の表から CC のアドレスを選んでください。</p>`) +
     `<details${hit ? "" : " open"}><summary>見積書専用メールアドレス(全本支店)</summary><table>${rows}</table></details>` +
     `<p class="send-copied" aria-live="polite"></p>` +
@@ -1689,12 +1706,52 @@ function showQuoteSendDialog() {
       try { await navigator.clipboard.writeText(addr); dlg.querySelector(".send-copied").textContent = `${addr} をコピーしました。`; }
       catch { dlg.querySelector(".send-copied").textContent = "コピーできませんでした。アドレスを選んでコピーしてください。"; }
     }
+    const mail = e.target.dataset && e.target.dataset.mail;
+    if (mail !== undefined && MITSUMORI_MAIL[mail]) openQuoteMail(MITSUMORI_MAIL[mail]);
     if (e.target.classList.contains("send-close")) dlg.close();
   });
   dlg.addEventListener("close", () => dlg.remove());
   document.body.appendChild(dlg);
   dlg.showModal();
   return hit;
+}
+
+// 送り先の本支店(事業所)の見積書専用アドレス。選ばれていなければ undefined
+function quoteMailTarget() {
+  const branch = (getField("branchType") || "").split("|")[0];
+  return MITSUMORI_MAIL.find(([name]) => name === branch);
+}
+
+// メールソフト(既定のメールアプリ。Outlook など)で新規メールを開き、CC・件名・本文を入れる(v1.5〜、請求書アプリと同じ作り)。
+// 宛先(見積依頼をした担当者)はアプリでは分からないので空欄。mailto では添付ファイルを付けられないので、PDF は業者が手で添付する
+function openQuoteMail([branch, addr]) {
+  const d = collectFormData();
+  const total = quoteTotal();
+  const date = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d.vendorQuoteDate || "");
+  const info = [
+    d.projectNo ? `工番：${d.projectNo}` : "",
+    d.projectName ? `工事名：${d.projectName}` : "",
+    date ? `見積日：${Number(date[1])}年${Number(date[2])}月${Number(date[3])}日` : "",
+    d.vendorQuoteNo ? `見積番号：${d.vendorQuoteNo}` : "",
+    total === null ? "" : `見積金額：${yen(total)}円`
+  ].filter(Boolean);
+  const lines = [
+    "株式会社雄電社",
+    "ご担当者様",
+    "",
+    `いつもお世話になっております。${d.vendorName || ""}です。`,
+    "見積書をお送りいたします。ご査収のほどよろしくお願いいたします。",
+    "",
+    ...info,
+    "",
+    `添付：${baseFileName()}.pdf`
+  ];
+  const href = `mailto:?cc=${encodeURIComponent(addr)}&subject=${encodeURIComponent(baseFileName())}&body=${encodeURIComponent(lines.join("\r\n"))}`;
+  const a = document.createElement("a");
+  a.href = href;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
 }
 
 // 2026-12-14 決定: 雄電社へは PDF で提出。電子帳簿保存法の原本は添付する御社書式の見積書(押印済み)。
@@ -1717,10 +1774,15 @@ function printQuoteForSubmit() {
   try { saveDraft(); } catch (err) { console.error(err); } // 保存に失敗しても印刷は続行する
   // 「PDFに保存」のファイル名を、日付・金額・取引先が入った名前にする(電子帳簿保存法の検索要件。v1.2〜)
   const oldTitle = document.title;
-  document.title = suggestedFileName().replace(/\.yquo$/i, "");
+  document.title = baseFileName();
   window.addEventListener("afterprint", () => { document.title = oldTitle; }, { once: true });
   window.print();
-  showQuoteSendDialog();
+  // 御社書式の見積書の添付か社判があり、送り先の本支店が決まっていれば、印刷(PDFに保存)のあとそのままメールを開く(請求書アプリと同じ)。
+  // どちらもないときは印刷して押印・スキャンが先なので、送り方の画面の「メールを作成」から開いてもらう
+  const hit = quoteMailTarget();
+  const openNow = !!hit && !quoteAttachmentMissing();
+  showQuoteSendDialog(openNow);
+  if (openNow) openQuoteMail(hit);
 }
 
 // 「提出」ボタン(v1.4〜、2026-12-16 ユーザー指定。請求書アプリの「提出」と同じ形)。
